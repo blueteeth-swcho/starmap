@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Star Map (Seoul)</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 20px;
+            border-radius: 10px;
+            pointer-events: none;
+            max-width: 300px;
+            border: 2px solid #4a90e2;
+            box-shadow: 0 4px 20px rgba(74, 144, 226, 0.3);
+            z-index: 100;
+        }
+
+        #info h2 {
+            margin: 0 0 10px 0;
+            color: #4a90e2;
+            font-size: 20px;
+        }
+
+        #info p {
+            margin: 5px 0;
+            font-size: 14px;
+            color: #ccc;
+        }
+
+        #details {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #444;
+            color: #fff;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: #888;
+            font-size: 12px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            z-index: 100;
+        }
+
+        #datetime {
+            position: absolute;
+            top: 70px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 20px;
+            border-radius: 10px;
+            border: 2px solid #4a90e2;
+            box-shadow: 0 4px 20px rgba(74, 144, 226, 0.3);
+            z-index: 100;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        #datetime h3 {
+            margin: 0 0 8px 0;
+            color: #4a90e2;
+            font-size: 16px;
+        }
+
+        #datetime .info-row {
+            margin: 4px 0;
+        }
+
+        #datetime .label {
+            color: #888;
+            font-weight: bold;
+        }
+
+        #camera-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            /* Positioned to the left of datetime */
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border-radius: 10px;
+            border: 2px solid #4a90e2;
+            box-shadow: 0 4px 20px rgba(74, 144, 226, 0.3);
+            z-index: 100;
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-btn {
+            background: #333;
+            border: 1px solid #555;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .control-btn:hover {
+            background: #4a90e2;
+            border-color: #4a90e2;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="info">
+        <h2>🌟 3D Star Map</h2>
+        <p>별이나 행성 위로 마우스를 올려보세요</p>
+        <div id="details"></div>
+    </div>
+    <div id="controls">
+        마우스 드래그: 회전 | 스크롤: 줌
+    </div>
+    <div id="datetime">
+        <h3>📍 관측 정보</h3>
+        <div class="info-row"><span class="label">위치:</span> <span id="location-text"></span></div>
+        <div class="info-row"><span class="label">시각:</span> <span id="time-text"></span></div>
+        <div class="info-row"><span class="label">날짜:</span> <span id="date-text"></span></div>
+    </div>
+
+    <div id="camera-controls">
+        <button class="control-btn" id="btn-home">🏠 Home</button>
+        <button class="control-btn" id="btn-zoom-in">Zoom In (+)</button>
+        <button class="control-btn" id="btn-zoom-out">Zoom Out (-)</button>
+        <button class="control-btn" id="btn-rotate">Auto Rotate</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        import { STARS_DATA, PLANETS_DATA, GALAXIES_DATA } from './astro_data.js';
+
+
+        // --- Configuration ---
+        const LOCATION = { lat: 37.5665, lon: 126.9780 }; // Seoul
+        const STAR_SCALE = 5000; // Distance of stars from center
+
+        // --- Astronomical Calculations ---
+        function getCurrentJulianDate() {
+            const now = new Date();
+            return (now.getTime() / 86400000) + 2440587.5;
+        }
+
+        function getLocalSiderealTime(longitude, jd) {
+            const T = (jd - 2451545.0) / 36525.0;
+            let theta = 280.46061837 + 360.98564736629 * (jd - 2451545.0) +
+                0.000387933 * T * T - T * T * T / 38710000.0;
+            theta = theta % 360;
+            if (theta < 0) theta += 360;
+            const lst = (theta + longitude) % 360;
+            return lst;
+        }
+
+        function raDecToAzAlt(ra, dec, lat, lst) {
+            const raDeg = ra * 15;
+            let ha = lst - raDeg;
+            if (ha < 0) ha += 360;
+            if (ha > 360) ha -= 360;
+
+            const haRad = ha * Math.PI / 180;
+            const decRad = dec * Math.PI / 180;
+            const latRad = lat * Math.PI / 180;
+
+            const sinAlt = Math.sin(decRad) * Math.sin(latRad) +
+                Math.cos(decRad) * Math.cos(latRad) * Math.cos(haRad);
+            const alt = Math.asin(sinAlt) * 180 / Math.PI;
+
+            const cosAz = (Math.sin(decRad) - Math.sin(latRad) * sinAlt) /
+                (Math.cos(latRad) * Math.cos(Math.asin(sinAlt)));
+            let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) * 180 / Math.PI;
+
+            if (Math.sin(haRad) > 0) {
+                az = 360 - az;
+            }
+
+            return { azimuth: az, altitude: alt };
+        }
+
+        function azAltToVector3(azimuth, altitude, radius = STAR_SCALE) {
+            const az = azimuth * Math.PI / 180;
+            const alt = altitude * Math.PI / 180;
+
+            const y = radius * Math.sin(alt);
+            const h = radius * Math.cos(alt);
+            const x = h * Math.sin(az);
+            const z = -h * Math.cos(az);
+
+            return new THREE.Vector3(x, y, z);
+        }
+
+        // --- Star Data: 50 Brightest Stars with Extended Information ---
+        // distance: light years, spectral: spectral type, lum: solar luminosities, radius: solar radii, temp: Kelvin
+        // STARS_DATA imported from astro_data.js
+
+        // Big Dipper constellation lines (북두칠성 연결)
+        // Old Big Dipper definition removed
+
+
+        // PLANETS_DATA imported from astro_data.js
+
+        // GALAXIES_DATA imported from astro_data.js
+
+        // --- Scene Setup ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000511);
+
+
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2D Renderer for labels
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+
+
+        // --- Background Stars (Small dots for atmosphere) ---
+        const starsGeometry = new THREE.BufferGeometry();
+        const starVertices = [];
+        for (let i = 0; i < 2000; i++) {
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+            const r = STAR_SCALE * 1.5;
+
+            starVertices.push(
+                r * Math.sin(phi) * Math.cos(theta),
+                r * Math.sin(phi) * Math.sin(theta),
+                r * Math.cos(phi)
+            );
+        }
+        starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+        const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.5 });
+        const starField = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(starField);
+
+        // --- Calculate current LST ---
+        const jd = getCurrentJulianDate();
+        const lst = getLocalSiderealTime(LOCATION.lon, jd);
+
+        // --- Objects ---
+        const starObjects = [];
+        const planetObjects = [];
+        const clickableObjects = []; // For raycasting
+
+        // 1. Stars
+        STARS_DATA.forEach(star => {
+            const { azimuth, altitude } = raDecToAzAlt(star.ra, star.dec, LOCATION.lat, lst);
+
+            // Show all stars, even below horizon
+            const pos = azAltToVector3(azimuth, altitude);
+            // Reduced size by half as requested
+            const radius = Math.max(12.5, (5 - star.mag) * 7.5);
+
+            // Main star sphere
+            const geometry = new THREE.SphereGeometry(radius, 16, 16);
+            const material = new THREE.MeshBasicMaterial({
+                color: star.color || 0xffffff
+            });
+
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.copy(pos);
+            mesh.userData = {
+                type: 'star',
+                data: star,
+                originalColor: star.color || 0xffffff,
+                originalRadius: radius
+            };
+
+            // Outer glow (non-clickable, not added to raycaster list)
+            const glowGeometry = new THREE.SphereGeometry(radius * 2.5, 16, 16);
+            const glowMaterial = new THREE.MeshBasicMaterial({
+                color: star.color || 0xffffff,
+                transparent: true,
+                opacity: 0.15
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            glow.userData.isGlow = true; // Mark as glow
+            mesh.add(glow);
+
+            scene.add(mesh);
+            starObjects.push(mesh);
+            clickableObjects.push(mesh); // Only add main mesh
+
+            // Add Star Label - Position tangentially (perpendicular to radial direction)
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'star-label';
+            labelDiv.textContent = star.name;
+            labelDiv.style.color = '#aaaaaa';
+            labelDiv.style.fontSize = '10px';
+            labelDiv.style.fontFamily = 'Arial, sans-serif';
+            labelDiv.style.opacity = '0.8';
+            labelDiv.style.pointerEvents = 'none';
+
+            const label = new CSS2DObject(labelDiv);
+            // Calculate tangent "up" direction (perpendicular to radial, towards celestial pole)
+            const radial = pos.clone().normalize();
+            const worldUp = new THREE.Vector3(0, 1, 0);
+            const right = new THREE.Vector3().crossVectors(radial, worldUp).normalize();
+            // Handle case when star is near celestial pole (radial parallel to worldUp)
+            if (right.lengthSq() < 0.001) {
+                right.set(1, 0, 0);
+            }
+            const tangentUp = new THREE.Vector3().crossVectors(right, radial).normalize();
+            // Move label in tangent up direction (away from star surface)
+            const labelOffset = tangentUp.multiplyScalar(radius * 3 + 20);
+            label.position.copy(labelOffset);
+            mesh.add(label);
+        });
+
+        // Draw Big Dipper constellation lines (북두칠성 선)
+        // Old Big Dipper usage removed
+
+
+        // Add Milky Way (Image Texture)
+        // Add Milky Way (은하수) - High Density & Detailed
+        function createMilkyWay() {
+            const galaxyGroup = new THREE.Group();
+            scene.add(galaxyGroup);
+
+            const texture = getCloudTexture();
+            const starTexture = getStarTexture();
+            const baseRadius = STAR_SCALE * 0.8;
+
+            // Helper for pseudo-random noise to create "blotches"
+            function noise(x, y, z) {
+                return Math.sin(x * 0.05) * Math.cos(y * 0.05) * Math.sin(z * 0.05);
+            }
+
+            // --- Layer 1: The "Backbone" Clouds (Very High Density) ---
+            // We want distinct "clumps" of brightness
+            const cloudCount = 60000; // Doubled again for higher density
+            const cloudGeo = new THREE.BufferGeometry();
+            const cloudPos = [];
+            const cloudColors = [];
+            const cloudSizes = [];
+
+            const cloudPalette = [
+                new THREE.Color('#fff5ee'), // Brighter White
+                new THREE.Color('#ffddaa'), // Gold
+                new THREE.Color('#ffccdd'), // Pinkish
+                new THREE.Color('#bbddff'), // Brighter Blue
+                new THREE.Color('#eebbff'), // Brighter Purple
+            ];
+
+            for (let i = 0; i < cloudCount; i++) {
+
+                const angle = Math.random() * Math.PI * 2;
+                const radius = (baseRadius * 0.9) + Math.random() * (STAR_SCALE * 0.3);
+
+                // Create structure using noise
+                // We map angle to a linear coordinate for noise
+                const noiseVal = Math.sin(angle * 8) * Math.cos(angle * 3 + 1.5);
+
+                // Modulate width based on noise to create "bulges"
+                let width = (STAR_SCALE * 0.25) * (0.5 + 0.5 * Math.abs(noiseVal));
+                let offset = (Math.random() - 0.5) * width;
+
+                // Dark Rift Logic: Sharp cut in the middle
+                const riftGap = STAR_SCALE * 0.02;
+                if (Math.abs(offset) < riftGap) {
+                    // Push out to create sharp edge
+                    offset = offset > 0 ? riftGap + Math.random() * (STAR_SCALE * 0.05) : -riftGap - Math.random() * (STAR_SCALE * 0.05);
+                }
+
+                const x = radius * Math.cos(angle);
+                const z = radius * Math.sin(angle);
+                const y = offset;
+
+                const vec = new THREE.Vector3(x, y, z);
+
+                // 3D Noise for "blotches" (density variation)
+                // If noise is low, we skip this particle or make it dim
+                const densityNoise = Math.sin(x * 0.01) * Math.cos(y * 0.02) * Math.sin(z * 0.01);
+                if (densityNoise < -0.2) continue; // Create gaps
+
+                // Tilt
+                vec.applyAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 3);
+                vec.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4);
+
+                cloudPos.push(vec.x, vec.y, vec.z);
+
+                const color = cloudPalette[Math.floor(Math.random() * cloudPalette.length)];
+                // Brightness variation based on density noise - increased brightness
+                const brightness = 0.8 + 0.4 * (densityNoise + 1) / 2; // Higher base brightness
+                cloudColors.push(color.r * brightness, color.g * brightness, color.b * brightness);
+
+                // Smaller, sharper particles for detail
+                cloudSizes.push((30 + Math.random() * 50) * (STAR_SCALE / 200));
+            }
+
+            cloudGeo.setAttribute('position', new THREE.Float32BufferAttribute(cloudPos, 3));
+            cloudGeo.setAttribute('color', new THREE.Float32BufferAttribute(cloudColors, 3));
+            cloudGeo.setAttribute('size', new THREE.Float32BufferAttribute(cloudSizes, 1));
+
+            const cloudMat = new THREE.PointsMaterial({
+                size: 1,
+                vertexColors: true,
+                map: texture,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0.75 // Increased brightness
+            });
+            const cloudSystem = new THREE.Points(cloudGeo, cloudMat);
+            galaxyGroup.add(cloudSystem);
+
+
+            // --- Layer 2: Thousands of Stars (The "Dust") ---
+            const starCount = 48000; // Doubled again for higher density
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = [];
+            const starColors = [];
+
+            for (let i = 0; i < starCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = (baseRadius * 0.9) + Math.random() * (STAR_SCALE * 0.3);
+
+                let width = (STAR_SCALE * 0.3);
+                let offset = (Math.random() - 0.5) * width;
+
+                // Rift
+                const riftGap = STAR_SCALE * 0.01;
+                if (Math.abs(offset) < riftGap) {
+                    offset = offset > 0 ? riftGap + Math.random() * (STAR_SCALE * 0.02) : -riftGap - Math.random() * (STAR_SCALE * 0.02);
+                }
+
+                const x = radius * Math.cos(angle);
+                const z = radius * Math.sin(angle);
+                const y = offset;
+
+                const vec = new THREE.Vector3(x, y, z);
+
+                // Clumping for stars too
+                const densityNoise = Math.sin(x * 0.015) * Math.cos(y * 0.03);
+                if (densityNoise < -0.3) continue;
+
+                vec.applyAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 3);
+                vec.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4);
+
+                starPos.push(vec.x, vec.y, vec.z);
+
+                const color = new THREE.Color();
+                const r = Math.random();
+                if (r > 0.8) color.setHex(0xffffff); // White
+                else if (r > 0.6) color.setHex(0xffddaa); // Gold
+                else if (r > 0.4) color.setHex(0xaaddff); // Blue
+                else color.setHex(0xffccdd); // Pink
+
+                // Vary brightness - increased
+                const b = 0.85 + Math.random() * 0.3; // Even brighter stars
+                starColors.push(color.r * b, color.g * b, color.b * b);
+            }
+
+            starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+            starGeo.setAttribute('color', new THREE.Float32BufferAttribute(starColors, 3));
+
+            const starMat = new THREE.PointsMaterial({
+                size: 1.2 * (STAR_SCALE / 200), // Slightly larger stars
+                vertexColors: true,
+                map: starTexture,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 1.0 // Max opacity
+            });
+            const starSystem = new THREE.Points(starGeo, starMat);
+            galaxyGroup.add(starSystem);
+        }
+
+        function getCloudTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            // Sharper cloud
+            const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            gradient.addColorStop(0, 'rgba(255,255,255,1)');
+            gradient.addColorStop(0.3, 'rgba(255,255,255,0.5)'); // Sharper falloff
+            gradient.addColorStop(0.6, 'rgba(255,255,255,0.1)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function getStarTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+
+            // Sharp star dot
+            const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            gradient.addColorStop(0, 'rgba(255,255,255,1)');
+            gradient.addColorStop(0.4, 'rgba(255,255,255,0.2)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 32, 32);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        createMilkyWay();
+
+        // Camera and Controls
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, STAR_SCALE * 2);
+        
+        // Initial camera position and target (Southeast direction - azimuth 135 degrees)
+        // Southeast: x = positive, z = positive
+        const INITIAL_FOV = 60;
+        const INITIAL_POSITION = new THREE.Vector3(0, 100, 0);
+        const INITIAL_TARGET = new THREE.Vector3(500, 100, 500); // Southeast direction
+        
+        camera.position.copy(INITIAL_POSITION);
+        camera.lookAt(INITIAL_TARGET);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.rotateSpeed = 0.5;
+        controls.minDistance = 50;
+        controls.maxDistance = STAR_SCALE * 1.5;
+        controls.target.copy(INITIAL_TARGET);
+        controls.update();
+
+        // Home button - reset to initial position
+        document.getElementById('btn-home').addEventListener('click', () => {
+            camera.position.copy(INITIAL_POSITION);
+            camera.fov = INITIAL_FOV;
+            camera.updateProjectionMatrix();
+            controls.target.copy(INITIAL_TARGET);
+            controls.update();
+        });
+
+        // Zoom In - decrease FOV (narrow angle = zoom in)
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+            const newFov = Math.max(20, camera.fov - 5);
+            camera.fov = newFov;
+            camera.updateProjectionMatrix();
+        });
+
+        // Zoom Out - increase FOV (wide angle = zoom out)
+        document.getElementById('btn-zoom-out').addEventListener('click', () => {
+            const newFov = Math.min(100, camera.fov + 5);
+            camera.fov = newFov;
+            camera.updateProjectionMatrix();
+        });
+
+        let autoRotate = false;
+        document.getElementById('btn-rotate').addEventListener('click', (e) => {
+            autoRotate = !autoRotate;
+            controls.autoRotate = autoRotate;
+            e.target.style.background = autoRotate ? '#4a90e2' : '#333';
+            e.target.textContent = autoRotate ? 'Stop Rotate' : 'Auto Rotate';
+        });
+
+        // 2. Planets with Special Textures
+        // Helper function to create Sun texture
+        function createSunTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Gradient from center
+            const gradient = ctx.createRadialGradient(256, 256, 50, 256, 256, 256);
+            gradient.addColorStop(0, '#ffffee');
+            gradient.addColorStop(0.3, '#ffdd44');
+            gradient.addColorStop(0.6, '#ffaa22');
+            gradient.addColorStop(1, '#ff8800');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Add some texture/spots
+            for (let i = 0; i < 50; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const radius = Math.random() * 30 + 10;
+                const grd = ctx.createRadialGradient(x, y, 0, x, y, radius);
+                grd.addColorStop(0, 'rgba(255, 100, 0, 0.3)');
+                grd.addColorStop(1, 'rgba(255, 100, 0, 0)');
+                ctx.fillStyle = grd;
+                ctx.fillRect(0, 0, 512, 512);
+            }
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Helper function to create Jupiter texture (with bands)
+        function createJupiterTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Base color
+            ctx.fillStyle = '#d4a574';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Horizontal bands
+            const bandColors = ['#c9a870', '#b8956a', '#d4a574', '#c29768', '#b08860'];
+            let y = 0;
+            bandColors.forEach((color, i) => {
+                const bandHeight = 512 / bandColors.length;
+                ctx.fillStyle = color;
+                ctx.fillRect(0, y, 512, bandHeight);
+                y += bandHeight;
+
+                // Add some turbulence to bands
+                for (let j = 0; j < 10; j++) {
+                    const swirl = Math.random() * 512;
+                    const sy = y - bandHeight / 2 + (Math.random() - 0.5) * bandHeight;
+                    ctx.fillStyle = `rgba(${200 + Math.random() * 50}, ${150 + Math.random() * 50}, ${100 + Math.random() * 30}, 0.3)`;
+                    ctx.beginPath();
+                    ctx.ellipse(swirl, sy, 30 + Math.random() * 20, 10 + Math.random() * 5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Great Red Spot
+            const grs = ctx.createRadialGradient(400, 300, 10, 400, 300, 40);
+            grs.addColorStop(0, '#d45555');
+            grs.addColorStop(1, '#aa4444');
+            ctx.fillStyle = grs;
+            ctx.beginPath();
+            ctx.ellipse(400, 300, 50, 30, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Add Sun first (special case - not in PLANETS_DATA)
+        // Scale Sun: 8 -> ~100
+        const sunData = { name: "Sun", ra: 18.0, dec: -23.4, radius: 100 };
+        const { azimuth: sunAz, altitude: sunAlt } = raDecToAzAlt(sunData.ra, sunData.dec, LOCATION.lat, lst);
+
+        // Always show Sun, even below horizon
+        const sunPos = azAltToVector3(sunAz, sunAlt);
+        const sunGeometry = new THREE.SphereGeometry(sunData.radius, 32, 32);
+        const sunMaterial = new THREE.MeshBasicMaterial({
+            map: createSunTexture(),
+            color: 0xffffee
+        });
+        const sunMesh = new THREE.Mesh(sunGeometry, sunMaterial);
+        sunMesh.position.copy(sunPos);
+        sunMesh.userData = {
+            type: 'planet',
+            name: sunData.name,
+            originalColor: 0xffffee,
+            originalRadius: sunData.radius
+        };
+
+        // Strong glow for sun
+        const sunGlowGeo = new THREE.SphereGeometry(sunData.radius * 2, 32, 32);
+        const sunGlowMat = new THREE.MeshBasicMaterial({
+            color: 0xffaa00,
+            transparent: true,
+            opacity: 0.3
+        });
+        const sunGlow = new THREE.Mesh(sunGlowGeo, sunGlowMat);
+        sunGlow.userData.isGlow = true;
+        sunMesh.add(sunGlow);
+
+        // Sun label - Position tangentially
+        const sunLabelDiv = document.createElement('div');
+        sunLabelDiv.className = 'planet-label';
+        sunLabelDiv.textContent = '☀️ ' + sunData.name;
+        sunLabelDiv.style.color = '#ffff00';
+        sunLabelDiv.style.fontSize = '14px';
+        sunLabelDiv.style.fontWeight = 'bold';
+        sunLabelDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+        sunLabelDiv.style.padding = '3px 8px';
+        sunLabelDiv.style.borderRadius = '5px';
+        sunLabelDiv.style.border = '1px solid #ffdd00';
+        const sunLabel = new CSS2DObject(sunLabelDiv);
+        // Calculate tangent "up" direction
+        const sunRadial = sunPos.clone().normalize();
+        const sunWorldUp = new THREE.Vector3(0, 1, 0);
+        const sunRight = new THREE.Vector3().crossVectors(sunRadial, sunWorldUp).normalize();
+        if (sunRight.lengthSq() < 0.001) sunRight.set(1, 0, 0);
+        const sunTangentUp = new THREE.Vector3().crossVectors(sunRight, sunRadial).normalize();
+        const sunLabelOffset = sunTangentUp.multiplyScalar(sunData.radius * 4 + 120);
+        sunLabel.position.copy(sunLabelOffset);
+        sunMesh.add(sunLabel);
+
+        scene.add(sunMesh);
+        planetObjects.push(sunMesh);
+        clickableObjects.push(sunMesh);
+
+        // Regular planets
+        PLANETS_DATA.forEach(planet => {
+            const { azimuth, altitude } = raDecToAzAlt(planet.ra, planet.dec, LOCATION.lat, lst);
+
+            if (altitude > -10) {
+                const pos = azAltToVector3(azimuth, altitude);
+                // Scale planets to be visible. 
+                // Original: 2.5 (Earth-like) -> New: ~30
+                // Jupiter: 5 -> ~60
+                let radius = 30;
+                let material;
+
+                // Special handling for Jupiter and Saturn
+                if (planet.name === 'Jupiter') {
+                    radius = 60;
+                    material = new THREE.MeshBasicMaterial({
+                        map: createJupiterTexture()
+                    });
+                } else if (planet.name === 'Saturn') {
+                    radius = 50;
+                    material = new THREE.MeshBasicMaterial({
+                        color: 0xf4d47c
+                    });
+                } else {
+                    material = new THREE.MeshBasicMaterial({ color: planet.color });
+                }
+
+                const geometry = new THREE.SphereGeometry(radius, 32, 32);
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.copy(pos);
+                mesh.userData = {
+                    type: 'planet',
+                    name: planet.name,
+                    originalColor: planet.color,
+                    originalRadius: radius
+                };
+
+                // Saturn's rings
+                if (planet.name === 'Saturn') {
+                    const ringGeometry = new THREE.RingGeometry(radius * 1.3, radius * 2.2, 64);
+                    const ringMaterial = new THREE.MeshBasicMaterial({
+                        color: 0xc4a76c,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.7
+                    });
+                    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+                    ring.rotation.x = Math.PI / 2.5; // Tilt the rings
+                    ring.userData.isGlow = true;
+                    mesh.add(ring);
+
+                    // Inner ring detail
+                    const ringGeometry2 = new THREE.RingGeometry(radius * 1.5, radius * 1.7, 64);
+                    const ringMaterial2 = new THREE.MeshBasicMaterial({
+                        color: 0x9d8a5c,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    const ring2 = new THREE.Mesh(ringGeometry2, ringMaterial2);
+                    ring2.rotation.x = Math.PI / 2.5;
+                    ring2.userData.isGlow = true;
+                    mesh.add(ring2);
+                }
+
+// Glow
+                const glowGeometry = new THREE.SphereGeometry(radius * 1.8, 20, 20);
+                const glowMaterial = new THREE.MeshBasicMaterial({
+                    color: planet.color,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                glow.userData.isGlow = true;
+                mesh.add(glow);
+
+                // Planet label - Position tangentially
+                const labelDiv = document.createElement('div');
+                labelDiv.className = 'planet-label';
+                const emoji = planet.name === 'Mercury' ? '☿️' :
+                    planet.name === 'Venus' ? '♀️' :
+                        planet.name === 'Mars' ? '♂️' :
+                            planet.name === 'Jupiter' ? '♃' :
+                                planet.name === 'Saturn' ? '♄' : '🪐';
+                labelDiv.textContent = emoji + ' ' + planet.name;
+                labelDiv.style.color = '#ffffff';
+                labelDiv.style.fontSize = '12px';
+                labelDiv.style.fontWeight = 'bold';
+                labelDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+                labelDiv.style.padding = '3px 8px';
+                labelDiv.style.borderRadius = '5px';
+                labelDiv.style.border = `1px solid #${planet.color.toString(16).padStart(6, '0')}`;
+                const label = new CSS2DObject(labelDiv);
+                // Calculate tangent "up" direction
+                const pRadial = pos.clone().normalize();
+                const pWorldUp = new THREE.Vector3(0, 1, 0);
+                const pRight = new THREE.Vector3().crossVectors(pRadial, pWorldUp).normalize();
+                if (pRight.lengthSq() < 0.001) pRight.set(1, 0, 0);
+                const pTangentUp = new THREE.Vector3().crossVectors(pRight, pRadial).normalize();
+                const planetLabelOffset = pTangentUp.multiplyScalar(radius * 5 + 80);
+                label.position.copy(planetLabelOffset);
+                mesh.add(label);
+
+                scene.add(mesh);
+                planetObjects.push(mesh);
+                clickableObjects.push(mesh);
+            }
+        });
+
+        // Constellation Lines Data (Star Name Pairs)
+        const CONSTELLATION_LINES = [
+            // Big Dipper (Ursa Major)
+            ["Dubhe", "Merak"], ["Merak", "Phecda"], ["Phecda", "Megrez"],
+            ["Megrez", "Alioth"], ["Alioth", "Mizar"], ["Mizar", "Alkaid"],
+
+            // Orion (Complete)
+            ["Betelgeuse", "Bellatrix"], ["Bellatrix", "Mintaka"], ["Mintaka", "Alnilam"],
+            ["Alnilam", "Alnitak"], ["Alnitak", "Saiph"], ["Saiph", "Rigel"],
+            ["Rigel", "Alnitak"], ["Betelgeuse", "Alnitak"], ["Betelgeuse", "Meissa"],
+
+            // Gemini
+            ["Castor", "Pollux"], ["Pollux", "Alhena"],
+
+            // Canis Major
+            ["Sirius", "Mirzam"], ["Sirius", "Adhara"], ["Adhara", "Wezen"],
+
+            // Crux (Southern Cross)
+            ["Acrux", "Mimosa"], ["Acrux", "Gacrux"], ["Mimosa", "Gacrux"],
+
+            // Scorpius
+            ["Antares", "Shaula"], ["Shaula", "Sargas"],
+
+            // Summer Triangle (Asterism)
+            ["Vega", "Altair"], ["Altair", "Deneb"], ["Deneb", "Vega"],
+
+            // Taurus
+            ["Aldebaran", "Elnath"],
+
+            // Auriga
+            ["Capella", "Menkalinan"],
+
+            // Cassiopeia (W Shape)
+            ["Caph", "Schedar"], ["Schedar", "Ruchbah"], ["Ruchbah", "Segin"]
+        ];
+
+        // Draw Constellation Lines
+        CONSTELLATION_LINES.forEach(pair => {
+            const star1 = STARS_DATA.find(s => s.name === pair[0]);
+            const star2 = STARS_DATA.find(s => s.name === pair[1]);
+
+            if (star1 && star2) {
+                const { azimuth: az1, altitude: alt1 } = raDecToAzAlt(star1.ra, star1.dec, LOCATION.lat, lst);
+                const { azimuth: az2, altitude: alt2 } = raDecToAzAlt(star2.ra, star2.dec, LOCATION.lat, lst);
+
+                const pos1 = azAltToVector3(az1, alt1);
+                const pos2 = azAltToVector3(az2, alt2);
+
+                const points = [];
+                points.push(pos1);
+                points.push(pos2);
+
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                const material = new THREE.LineBasicMaterial({
+                    color: 0x44aaff, // Light blue lines
+                    transparent: true,
+                    opacity: 0.4
+                });
+                const line = new THREE.Line(geometry, material);
+                scene.add(line);
+            }
+        });
+
+
+        // Add Moon with accurate phase
+        function getMoonPhase(jd) {
+            // Accurate moon phase using lunar elongation
+            const T = (jd - 2451545.0) / 36525.0; // Julian centuries from J2000.0
+            
+            // Moon's mean elongation from Sun (D)
+            // This is the angle between Moon and Sun as seen from Earth
+            // D = 0° at New Moon, D = 180° at Full Moon
+            let D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
+            
+            // Moon's mean anomaly
+            let M = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
+            const MRad = M * Math.PI / 180;
+            
+            // Sun's mean anomaly
+            let Ms = 357.5291092 + 35999.0502909 * T;
+            const MsRad = Ms * Math.PI / 180;
+            
+            // Apply corrections for more accuracy
+            D = D + 6.29 * Math.sin(MRad)
+                  - 1.27 * Math.sin(2 * D * Math.PI / 180 - MRad)
+                  + 0.66 * Math.sin(2 * D * Math.PI / 180)
+                  + 0.21 * Math.sin(2 * MRad)
+                  - 0.19 * Math.sin(MsRad)
+                  - 0.11 * Math.sin(2 * M * Math.PI / 180);
+            
+            D = D % 360;
+            if (D < 0) D += 360;
+            
+            // Convert to phase: 0 = new moon, 0.5 = full moon, 1 = new moon
+            // D = 0° → phase = 0 (new)
+            // D = 180° → phase = 0.5 (full)
+            const phase = D / 360;
+            
+            return phase;
+        }
+
+        function getMoonPosition(jd) {
+            // More accurate moon position calculation (Low precision formula)
+            // Based on Meeus "Astronomical Algorithms"
+            const T = (jd - 2451545.0) / 36525.0; // Julian centuries from J2000.0
+            
+            // Moon's mean longitude
+            let L0 = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T;
+            L0 = L0 % 360;
+            if (L0 < 0) L0 += 360;
+            
+            // Moon's mean anomaly
+            let M = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
+            M = M % 360;
+            if (M < 0) M += 360;
+            const MRad = M * Math.PI / 180;
+            
+            // Moon's argument of latitude
+            let F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T * T;
+            F = F % 360;
+            if (F < 0) F += 360;
+            const FRad = F * Math.PI / 180;
+            
+            // Sun's mean anomaly
+            let Ms = 357.5291092 + 35999.0502909 * T - 0.0001536 * T * T;
+            Ms = Ms % 360;
+            if (Ms < 0) Ms += 360;
+            const MsRad = Ms * Math.PI / 180;
+            
+            // Moon's mean elongation from Sun
+            let D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
+            D = D % 360;
+            if (D < 0) D += 360;
+            const DRad = D * Math.PI / 180;
+            
+            // Longitude correction
+            let dL = 6.288774 * Math.sin(MRad)
+                   + 1.274027 * Math.sin(2 * DRad - MRad)
+                   + 0.658314 * Math.sin(2 * DRad)
+                   + 0.213618 * Math.sin(2 * MRad)
+                   - 0.185116 * Math.sin(MsRad)
+                   - 0.114332 * Math.sin(2 * FRad);
+            
+            // Latitude correction
+            let dB = 5.128122 * Math.sin(FRad)
+                   + 0.280602 * Math.sin(MRad + FRad)
+                   + 0.277693 * Math.sin(MRad - FRad)
+                   + 0.173237 * Math.sin(2 * DRad - FRad);
+            
+            // Ecliptic longitude and latitude
+            const lambda = (L0 + dL) * Math.PI / 180;
+            const beta = dB * Math.PI / 180;
+            
+            // Obliquity of ecliptic (simplified)
+            const epsilon = (23.439291 - 0.0130042 * T) * Math.PI / 180;
+            
+            // Convert to equatorial coordinates (RA, Dec)
+            const sinDec = Math.sin(beta) * Math.cos(epsilon) + Math.cos(beta) * Math.sin(epsilon) * Math.sin(lambda);
+            const dec = Math.asin(sinDec) * 180 / Math.PI;
+            
+            const y = Math.sin(lambda) * Math.cos(epsilon) - Math.tan(beta) * Math.sin(epsilon);
+            const x = Math.cos(lambda);
+            let ra = Math.atan2(y, x) * 180 / Math.PI;
+            if (ra < 0) ra += 360;
+            ra = ra / 15; // Convert to hours
+            
+            return { ra, dec };
+        }
+
+        function createMoonTexture(phase) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            // Base moon (gray)
+            ctx.fillStyle = '#cccccc';
+            ctx.beginPath();
+            ctx.arc(128, 128, 120, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Moon craters for texture
+            ctx.fillStyle = '#999999';
+            for (let i = 0; i < 20; i++) {
+                const x = 50 + Math.random() * 156;
+                const y = 50 + Math.random() * 156;
+                const r = 5 + Math.random() * 15;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Shadow based on phase
+            ctx.fillStyle = '#000000';
+            ctx.globalAlpha = 0.8;
+
+            if (phase < 0.5) {
+                // Waxing (new to full): shadow on left
+                const shadowWidth = (0.5 - phase) * 2 * 120;
+                ctx.beginPath();
+                ctx.arc(128 - shadowWidth, 128, 120, 0, Math.PI * 2);
+                ctx.arc(128, 128, 120, Math.PI / 2, -Math.PI / 2, true);
+                ctx.fill();
+            } else {
+                // Waning (full to new): shadow on right
+                const shadowWidth = (phase - 0.5) * 2 * 120;
+                ctx.beginPath();
+                ctx.arc(128 + shadowWidth, 128, 120, 0, Math.PI * 2);
+                ctx.arc(128, 128, 120, -Math.PI / 2, Math.PI / 2, true);
+                ctx.fill();
+            }
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const moonPhase = getMoonPhase(jd);
+        const moonPos = getMoonPosition(jd); // Updated function signature
+        const { azimuth: moonAz, altitude: moonAlt } = raDecToAzAlt(moonPos.ra, moonPos.dec, LOCATION.lat, lst);
+
+        const moonPosition = azAltToVector3(moonAz, moonAlt);
+        // Moon apparent size is similar to Sun (~0.5 degree), so use similar radius
+        const moonRadius = 90;
+        const moonGeometry = new THREE.SphereGeometry(moonRadius, 32, 32);
+        const moonMaterial = new THREE.MeshBasicMaterial({
+            map: createMoonTexture(moonPhase),
+            color: 0xffffff
+        });
+        const moonMesh = new THREE.Mesh(moonGeometry, moonMaterial);
+        moonMesh.position.copy(moonPosition);
+        moonMesh.userData = {
+            type: 'moon',
+            phase: moonPhase,
+            name: 'Moon'
+        };
+
+        // Moon glow
+        const moonGlowGeo = new THREE.SphereGeometry(moonRadius * 1.5, 32, 32);
+        const moonGlowMat = new THREE.MeshBasicMaterial({
+            color: 0xffffcc,
+            transparent: true,
+            opacity: 0.3
+        });
+        const moonGlow = new THREE.Mesh(moonGlowGeo, moonGlowMat);
+        moonGlow.userData.isGlow = true;
+        moonMesh.add(moonGlow);
+
+        // Moon label - Position tangentially
+        const moonLabelDiv = document.createElement('div');
+        moonLabelDiv.className = 'planet-label';
+        const phaseNames = ['New', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+        const phaseIndex = Math.floor(moonPhase * 8) % 8;
+        moonLabelDiv.textContent = `🌙 Moon (${phaseNames[phaseIndex]})`;
+        moonLabelDiv.style.color = '#ffffcc';
+        moonLabelDiv.style.fontSize = '13px';
+        moonLabelDiv.style.fontWeight = 'bold';
+        moonLabelDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+        moonLabelDiv.style.padding = '3px 8px';
+        moonLabelDiv.style.borderRadius = '5px';
+        moonLabelDiv.style.border = '1px solid #ffffcc';
+        const moonLabel = new CSS2DObject(moonLabelDiv);
+        // Calculate tangent "up" direction
+        const moonRadial = moonPosition.clone().normalize();
+        const moonWorldUp = new THREE.Vector3(0, 1, 0);
+        const moonRight = new THREE.Vector3().crossVectors(moonRadial, moonWorldUp).normalize();
+        if (moonRight.lengthSq() < 0.001) moonRight.set(1, 0, 0);
+        const moonTangentUp = new THREE.Vector3().crossVectors(moonRight, moonRadial).normalize();
+        const moonLabelOffset = moonTangentUp.multiplyScalar(moonRadius * 4 + 100);
+        moonLabel.position.copy(moonLabelOffset);
+        moonMesh.add(moonLabel);
+
+        scene.add(moonMesh);
+        planetObjects.push(moonMesh);
+        clickableObjects.push(moonMesh);
+
+        // Draw planet orbital trails (24 hours, 1-hour intervals)
+        function drawPlanetTrail(planetData) {
+            const trailPoints = [];
+            const currentTime = new Date();
+
+            // Calculate positions for ±12 hours (24 hours total)
+            for (let hourOffset = -12; hourOffset <= 12; hourOffset++) {
+                const offsetMs = hourOffset * 3600 * 1000;
+                const trailTime = new Date(currentTime.getTime() + offsetMs);
+                const trailJD = (trailTime.getTime() / 86400000) + 2440587.5;
+                const trailLST = getLocalSiderealTime(LOCATION.lon, trailJD);
+
+                // Use the same RA/Dec as current (simplified - planets move slowly)
+                // In reality, you'd calculate planet position for each time
+                const { azimuth, altitude } = raDecToAzAlt(planetData.ra, planetData.dec, LOCATION.lat, trailLST);
+                const pos = azAltToVector3(azimuth, altitude, STAR_SCALE * 0.98);
+                trailPoints.push(pos);
+            }
+
+            // Create trail line
+            const trailGeometry = new THREE.BufferGeometry().setFromPoints(trailPoints);
+            const trailMaterial = new THREE.LineBasicMaterial({
+                color: planetData.color,
+                transparent: true,
+                opacity: 0.3,
+                linewidth: 1
+            });
+            const trailLine = new THREE.Line(trailGeometry, trailMaterial);
+            trailLine.userData.isPlanetTrail = true;
+            scene.add(trailLine);
+            // Add hourly markers
+            trailPoints.forEach((point, index) => {
+                if (index % 1 === 0) { // Every hour
+                    const markerGeometry = new THREE.SphereGeometry(0.5, 8, 8);
+                    const markerMaterial = new THREE.MeshBasicMaterial({
+                        color: planetData.color,
+                        transparent: true,
+                        opacity: 0.5
+                    });
+                    const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+                    marker.position.copy(point);
+                    marker.userData.isTrailMarker = true;
+                    scene.add(marker);
+                }
+            });
+        }
+
+        // Draw trails for all planets
+        PLANETS_DATA.forEach(planet => {
+            drawPlanetTrail(planet);
+        });
+
+        // 4. Galaxies Rendering - Procedurally generated for natural appearance
+        
+        // Create galaxy texture procedurally
+        function createGalaxyTexture(type = 'spiral') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            
+            const centerX = 128;
+            const centerY = 128;
+            
+            // Clear with transparent background
+            ctx.clearRect(0, 0, 256, 256);
+            
+            if (type === 'spiral' || type === 'andromeda') {
+                // Draw spiral galaxy
+                // Core glow
+                const coreGradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 40);
+                coreGradient.addColorStop(0, 'rgba(255, 255, 220, 0.9)');
+                coreGradient.addColorStop(0.3, 'rgba(255, 240, 200, 0.6)');
+                coreGradient.addColorStop(0.7, 'rgba(200, 180, 255, 0.3)');
+                coreGradient.addColorStop(1, 'rgba(100, 100, 200, 0)');
+                ctx.fillStyle = coreGradient;
+                ctx.fillRect(0, 0, 256, 256);
+                
+                // Spiral arms with stars (optimized)
+                for (let arm = 0; arm < 2; arm++) {
+                    const armOffset = arm * Math.PI;
+                    for (let i = 0; i < 400; i++) { // Reduced from 800 for performance
+                        const distance = 10 + Math.random() * 100;
+                        const angle = armOffset + (distance / 20) + (Math.random() - 0.5) * 0.5;
+                        const spread = (Math.random() - 0.5) * (distance * 0.3);
+                        
+                        const x = centerX + Math.cos(angle) * distance + Math.cos(angle + Math.PI/2) * spread;
+                        const y = centerY + Math.sin(angle) * distance * 0.4 + Math.sin(angle + Math.PI/2) * spread * 0.4; // Flattened
+                        
+                        const brightness = Math.random() * 0.7 + 0.3;
+                        const size = Math.random() * 2 + 0.5;
+                        
+                        // Star colors: white, blue, yellow
+                        const colors = ['rgba(255,255,255,', 'rgba(200,220,255,', 'rgba(255,255,200,'];
+                        const color = colors[Math.floor(Math.random() * colors.length)];
+                        
+                        ctx.fillStyle = color + (brightness * 0.8) + ')';
+                        ctx.beginPath();
+                        ctx.arc(x, y, size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                
+                // Outer halo
+                const haloGradient = ctx.createRadialGradient(centerX, centerY, 60, centerX, centerY, 120);
+                haloGradient.addColorStop(0, 'rgba(150, 150, 200, 0.1)');
+                haloGradient.addColorStop(1, 'rgba(100, 100, 150, 0)');
+                ctx.fillStyle = haloGradient;
+                ctx.fillRect(0, 0, 256, 256);
+                
+            } else if (type === 'irregular' || type === 'magellanic') {
+                // Irregular galaxy (like Magellanic Clouds)
+                // Scattered star clusters
+                for (let cluster = 0; cluster < 15; cluster++) {
+                    const cx = centerX + (Math.random() - 0.5) * 120;
+                    const cy = centerY + (Math.random() - 0.5) * 80;
+                    const clusterSize = 20 + Math.random() * 40;
+                    
+                    // Cluster glow
+                    const clusterGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, clusterSize);
+                    clusterGlow.addColorStop(0, 'rgba(200, 200, 255, 0.3)');
+                    clusterGlow.addColorStop(1, 'rgba(150, 150, 200, 0)');
+                    ctx.fillStyle = clusterGlow;
+                    ctx.fillRect(0, 0, 256, 256);
+                    
+                    // Stars in cluster
+                    for (let i = 0; i < 100; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const dist = Math.random() * clusterSize;
+                        const x = cx + Math.cos(angle) * dist;
+                        const y = cy + Math.sin(angle) * dist;
+                        
+                        const brightness = Math.random() * 0.8 + 0.2;
+                        const size = Math.random() * 1.5 + 0.3;
+                        
+                        ctx.fillStyle = `rgba(255, 255, 255, ${brightness * 0.7})`;
+                        ctx.beginPath();
+                        ctx.arc(x, y, size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                
+                // Nebula regions
+                for (let i = 0; i < 5; i++) {
+                    const nx = centerX + (Math.random() - 0.5) * 100;
+                    const ny = centerY + (Math.random() - 0.5) * 60;
+                    const nebulaGlow = ctx.createRadialGradient(nx, ny, 0, nx, ny, 30 + Math.random() * 20);
+                    const hue = Math.random() > 0.5 ? 'rgba(255, 150, 150,' : 'rgba(150, 200, 255,';
+                    nebulaGlow.addColorStop(0, hue + ' 0.2)');
+                    nebulaGlow.addColorStop(1, hue + ' 0)');
+                    ctx.fillStyle = nebulaGlow;
+                    ctx.fillRect(0, 0, 256, 256);
+                }
+            }
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+
+        GALAXIES_DATA.forEach(galaxy => {
+            const { azimuth, altitude } = raDecToAzAlt(galaxy.ra, galaxy.dec, LOCATION.lat, lst);
+
+            // Always show galaxies
+            const pos = azAltToVector3(azimuth, altitude, STAR_SCALE * 0.85);
+
+            // Determine galaxy type for texture generation
+            const isIrregular = galaxy.name.includes('Magellanic');
+            const texture = createGalaxyTexture(isIrregular ? 'irregular' : 'spiral');
+
+            // Main galaxy sprite
+            const material = new THREE.SpriteMaterial({
+                map: texture,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            const sprite = new THREE.Sprite(material);
+            sprite.position.copy(pos);
+            // Scale for realistic appearance
+            const scale = galaxy.size * 150;
+            sprite.scale.set(scale, scale * 0.6, 1); // Slightly flattened
+
+            sprite.userData = {
+                type: 'galaxy',
+                data: galaxy,
+                name: galaxy.name,
+                originalScale: scale
+            };
+
+            scene.add(sprite);
+            clickableObjects.push(sprite);
+
+            // Add soft outer glow (reuse texture for performance)
+            const glowMaterial = new THREE.SpriteMaterial({
+                map: texture, // Reuse same texture
+                transparent: true,
+                opacity: 0.3,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const glowSprite = new THREE.Sprite(glowMaterial);
+            glowSprite.position.copy(pos);
+            glowSprite.scale.set(scale * 1.8, scale * 1.1, 1);
+            scene.add(glowSprite);
+
+            // Add label for galaxy - Position tangentially
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'star-label';
+            labelDiv.textContent = galaxy.name;
+            labelDiv.style.color = '#aaaaff';
+            const label = new CSS2DObject(labelDiv);
+
+            // Calculate tangent "up" direction for galaxy
+            const gRadial = pos.clone().normalize();
+            const gWorldUp = new THREE.Vector3(0, 1, 0);
+            const gRight = new THREE.Vector3().crossVectors(gRadial, gWorldUp).normalize();
+            if (gRight.lengthSq() < 0.001) gRight.set(1, 0, 0);
+            const gTangentUp = new THREE.Vector3().crossVectors(gRight, gRadial).normalize();
+            const galaxyLabelOffset = gTangentUp.multiplyScalar(scale * 0.8 + 50);
+            const labelPos = pos.clone().add(galaxyLabelOffset);
+            label.position.copy(labelPos);
+
+            scene.add(label);
+        });
+
+        // 3. Cardinal Directions - ENHANCED
+        const directionsData = [
+            { name: 'NORTH', short: 'N', az: 0, color: 0xff4466, emoji: '🧭' },
+            { name: 'EAST', short: 'E', az: 90, color: 0xffaa44, emoji: '🌅' },
+            { name: 'SOUTH', short: 'S', az: 180, color: 0x4488ff, emoji: '☀️' },
+            { name: 'WEST', short: 'W', az: 270, color: 0xaa44ff, emoji: '🌇' }
+        ];
+
+        directionsData.forEach(d => {
+            const pos = azAltToVector3(d.az, 0, STAR_SCALE * 0.85);
+
+            // Use CSS2DObject for constant size labels
+            const div = document.createElement('div');
+            div.className = 'direction-label';
+            div.style.textAlign = 'center';
+            div.style.color = '#' + d.color.toString(16).padStart(6, '0');
+            div.style.textShadow = '0 0 10px rgba(0,0,0,0.8)';
+
+            const emojiSpan = document.createElement('div');
+            emojiSpan.textContent = d.emoji;
+            emojiSpan.style.fontSize = '24px';
+            div.appendChild(emojiSpan);
+
+            const textSpan = document.createElement('div');
+            textSpan.textContent = d.name;
+            textSpan.style.fontSize = '16px';
+            textSpan.style.fontWeight = 'bold';
+            div.appendChild(textSpan);
+
+            const label = new CSS2DObject(div);
+            label.position.copy(pos);
+            scene.add(label);
+
+            // Add animated ring around direction (Keep 3D ring for effect)
+            const ringGeometry = new THREE.RingGeometry(STAR_SCALE * 0.02, STAR_SCALE * 0.025, 32); // Scale ring with universe
+            const ringMaterial = new THREE.MeshBasicMaterial({
+                color: d.color,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.4
+            });
+            const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+            ring.position.copy(pos);
+            ring.lookAt(0, 0, 0);
+            ring.userData.rotationSpeed = 0.001;
+            scene.add(ring);
+        });
+
+        // 4. Horizon Grid
+        const gridHelper = new THREE.PolarGridHelper(STAR_SCALE * 0.7, 16, 8, 64, 0x333344, 0x111122);
+        scene.add(gridHelper);
+
+        // --- Interaction ---
+        const raycaster = new THREE.Raycaster();
+        raycaster.params.Points.threshold = 5; // Increase threshold for points
+        const mouse = new THREE.Vector2();
+        let selectedObjects = [];
+
+        function resetHighlights() {
+            selectedObjects.forEach(obj => {
+                if (obj.userData.type === 'star') {
+                    obj.material.color.setHex(obj.userData.originalColor);
+                    obj.scale.setScalar(1);
+                } else if (obj.userData.type === 'planet') {
+                    obj.material.color.setHex(0xffffff); // Reset to white (glow handles color)
+                    obj.scale.setScalar(1);
+                } else if (obj.userData.type === 'galaxy') {
+                    obj.material.color.setHex(0xffffff);
+                    obj.scale.set(obj.userData.originalScale, obj.userData.originalScale, 1);
+                }
+            });
+            selectedObjects = [];
+        }
+
+        // Click interaction: Show details and highlight constellation
+        function onMouseClick(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableObjects, true); // Recursive to hit children like glow
+
+            if (intersects.length > 0) {
+                let obj = intersects[0].object;
+
+                // Traverse up to find the main object with userData.type
+                while (obj && !obj.userData.type && obj.parent) {
+                    obj = obj.parent;
+                }
+
+                // If we hit a glow or label that doesn't have type, but parent does
+                if (obj && !obj.userData.type && obj.parent && obj.parent.userData.type) {
+                    obj = obj.parent;
+                }
+
+                if (!obj || !obj.userData.type) return;
+
+                const infoDiv = document.getElementById('details');
+
+                resetHighlights();
+
+                if (obj.userData.type === 'star') {
+                    const s = obj.userData.data;
+                    infoDiv.innerHTML = `
+                        <strong style="color: #4a90e2; font-size: 16px;">⭐ ${s.name}</strong><br>
+                        <div style="margin-top: 5px; margin-bottom: 5px; font-size: 13px; color: #dddddd;">${s.desc || ''}</div>
+                        <hr style="border: 0; border-top: 1px solid #444; margin: 5px 0;">
+                        <strong>별자리:</strong> ${s.const}<br>
+                        <strong>겉보기 등급:</strong> ${s.mag.toFixed(2)}<br>
+                        <strong>거리:</strong> ${s.distance} 광년<br>
+                        <strong>분광형:</strong> ${s.spectral}<br>
+                        <strong>광도:</strong> ${s.lum.toLocaleString()} L☉<br>
+                        <strong>반지름:</strong> ${s.radius} R☉<br>
+                        <strong>표면 온도:</strong> ${s.temp.toLocaleString()} K<br>
+                        <strong>적경:</strong> ${s.ra.toFixed(2)}h<br>
+                        <strong>적위:</strong> ${s.dec.toFixed(2)}°
+                    `;
+
+                    // Highlight constellation
+                    let constellationStars = [];
+                    starObjects.forEach(other => {
+                        if (other.userData.data.const === s.const) {
+                            other.material.color.setHex(0xffff00);
+                            other.scale.setScalar(1.8);
+                            selectedObjects.push(other);
+                            constellationStars.push(other.userData.data.name);
+                        }
+                    });
+
+                    if (constellationStars.length > 0) {
+                        infoDiv.innerHTML += `
+                            <hr style="border: 0; border-top: 1px solid #444; margin: 5px 0;">
+                            <strong>${s.const}의 다른 별들:</strong><br>
+                            <div style="font-size: 12px; color: #aaa;">
+                                ${constellationStars.join(', ')}
+                            </div>
+                        `;
+                    }
+
+                } else if (obj.userData.type === 'planet' || obj.userData.type === 'moon') {
+                    const desc = obj.userData.type === 'planet' ?
+                        PLANETS_DATA.find(p => p.name === obj.userData.name)?.desc || (obj.userData.name === 'Sun' ? '태양계의 중심 별입니다.' : '') :
+                        '지구의 유일한 자연 위성입니다.';
+
+                    infoDiv.innerHTML = `
+                        <strong style="color: #4a90e2; font-size: 16px;">${obj.userData.name === 'Sun' ? '☀️' : (obj.userData.type === 'moon' ? '🌙' : '🪐')} ${obj.userData.name}</strong><br>
+                        <div style="margin-top: 5px; margin-bottom: 5px; font-size: 13px; color: #dddddd;">${desc}</div>
+                        <hr style="border: 0; border-top: 1px solid #444; margin: 5px 0;">
+                        <strong>종류:</strong> ${obj.userData.type === 'planet' ? (obj.userData.name === 'Sun' ? '항성 (Star)' : '행성 (Planet)') : '위성 (Moon)'}
+                    `;
+
+                    // Highlight all planets
+                    planetObjects.forEach(p => {
+                        p.material.color.setHex(0xffffff);
+                        p.scale.setScalar(1.8);
+                        selectedObjects.push(p);
+                    });
+                } else if (obj.userData.type === 'galaxy') {
+                    const g = obj.userData.data;
+                    infoDiv.innerHTML = `
+                        <strong style="color: #ff88aa; font-size: 16px;">🌌 ${g.name}</strong><br>
+                        <div style="margin-top: 5px; margin-bottom: 5px; font-size: 13px; color: #dddddd;">${g.desc}</div>
+                        <hr style="border: 0; border-top: 1px solid #444; margin: 5px 0;">
+                        <strong>등급:</strong> ${g.mag}<br>
+                        <strong>적경:</strong> ${g.ra.toFixed(2)}h<br>
+                        <strong>적위:</strong> ${g.dec.toFixed(2)}°
+                    `;
+
+                    obj.material.color.setHex(0xffaaaa);
+                    const currentScale = obj.scale.x;
+                    obj.scale.set(currentScale * 1.5, currentScale * 1.5, 1);
+                    selectedObjects.push(obj);
+                }
+            } else {
+                resetHighlights();
+                document.getElementById('details').innerHTML = '';
+            }
+        }
+
+        // Hover interaction: Show info and visual feedback
+        let lastHoveredObj = null;
+        
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableObjects, true);
+
+            if (intersects.length > 0) {
+                document.body.style.cursor = 'pointer';
+                
+                let obj = intersects[0].object;
+                
+                // Traverse up to find the main object with userData.type
+                while (obj && !obj.userData.type && obj.parent) {
+                    obj = obj.parent;
+                }
+                if (obj && !obj.userData.type && obj.parent && obj.parent.userData.type) {
+                    obj = obj.parent;
+                }
+                
+                // Only update if hovering over a different object
+                if (obj && obj.userData.type && obj !== lastHoveredObj) {
+                    lastHoveredObj = obj;
+                    const infoDiv = document.getElementById('details');
+                    
+                    if (obj.userData.type === 'star') {
+                        const s = obj.userData.data;
+                        infoDiv.innerHTML = `
+                            <strong style="color: #4a90e2; font-size: 16px;">⭐ ${s.name}</strong><br>
+                            <div style="margin-top: 5px; margin-bottom: 5px; font-size: 13px; color: #dddddd;">${s.desc || ''}</div>
+                            <hr style="border: 0; border-top: 1px solid #444; margin: 5px 0;">
+                            <strong>별자리:</strong> ${s.const}<br>
+                            <strong>겉보기 등급:</strong> ${s.mag.toFixed(2)}<br>
+                            <strong>거리:</strong> ${s.distance} 광년<br>
+                            <strong>분광형:</strong> ${s.spectral}<br>
+                            <strong>광도:</strong> ${s.lum.toLocaleString()} L☉<br>
+                            <strong>반지름:</strong> ${s.radius} R☉<br>
+                            <strong>표면 온도:</strong> ${s.temp.toLocaleString()} K<br>
+                            <strong>적경:</strong> ${s.ra.toFixed(2)}h<br>
+                            <strong>적위:</strong> ${s.dec.toFixed(2)}°
+                        `;
+                    } else if (obj.userData.type === 'planet' || obj.userData.type === 'moon') {
+                        const name = obj.userData.name;
+                        const desc = obj.userData.type === 'planet' ?
+                            PLANETS_DATA.find(p => p.name === name)?.desc || (name === 'Sun' ? '태양계의 중심 별입니다.' : '') :
+                            '지구의 유일한 자연 위성입니다.';
+                        
+                        infoDiv.innerHTML = `
+                            <strong style="color: #4a90e2; font-size: 16px;">${name === 'Sun' ? '☀️' : (obj.userData.type === 'moon' ? '🌙' : '🪐')} ${name}</strong><br>
+                            <div style="margin-top: 5px; margin-bottom: 5px; font-size: 13px; color: #dddddd;">${desc}</div>
+                            <hr style="border: 0; border-top: 1px solid #444; margin: 5px 0;">
+                            <strong>종류:</strong> ${obj.userData.type === 'planet' ? (name === 'Sun' ? '항성 (Star)' : '행성 (Planet)') : '위성 (Moon)'}
+                        `;
+                    } else if (obj.userData.type === 'galaxy') {
+                        const g = obj.userData.data || obj.userData;
+                        infoDiv.innerHTML = `
+                            <strong style="color: #ff88aa; font-size: 16px;">🌌 ${g.name || 'Unknown Galaxy'}</strong><br>
+                            ${g.desc ? `<div style="margin-top: 5px; margin-bottom: 5px; font-size: 13px; color: #dddddd;">${g.desc}</div>` : ''}
+                            <hr style="border: 0; border-top: 1px solid #444; margin: 5px 0;">
+                            ${g.mag !== undefined ? `<strong>등급:</strong> ${g.mag}<br>` : ''}
+                            <strong>적경:</strong> ${(g.ra || 0).toFixed(2)}h<br>
+                            <strong>적위:</strong> ${(g.dec || 0).toFixed(2)}°
+                        `;
+                    }
+                }
+            } else {
+                document.body.style.cursor = 'default';
+                if (lastHoveredObj) {
+                    lastHoveredObj = null;
+                    document.getElementById('details').innerHTML = '';
+                }
+            }
+        }
+
+        // Update time and location display
+        function updateDateTime() {
+            const now = new Date();
+            const locationText = document.getElementById('location-text');
+            const timeText = document.getElementById('time-text');
+            const dateText = document.getElementById('date-text');
+
+            locationText.textContent = `서울 (${LOCATION.lat.toFixed(2)}° N, ${LOCATION.lon.toFixed(2)}° E)`;
+            timeText.textContent = now.toLocaleTimeString('ko-KR');
+            dateText.textContent = now.toLocaleDateString('ko-KR', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                weekday: 'long'
+            });
+        }
+
+        // Initial update and set interval
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+
+        window.addEventListener('click', onMouseClick);
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- Animation Loop ---
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            time += 0.01;
+
+            // Gentle pulsing for selected objects
+            selectedObjects.forEach(obj => {
+                const pulse = Math.sin(time * 2) * 0.15 + 1;
+                obj.scale.setScalar(pulse * 1.5);
+            });
+
+            // Rotate direction rings
+            scene.children.forEach(child => {
+                if (child.userData.rotationSpeed) {
+                    child.rotation.z += child.userData.rotationSpeed;
+                }
+            });
+
+            // Slowly rotate planets for visual interest
+            planetObjects.forEach(planet => {
+                planet.rotation.y += 0.001;
+            });
+
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+
+        console.log('3D Star Map loaded successfully!');
+        console.log(`Showing ${starObjects.length} stars and ${planetObjects.length} planets`);
+    </script>
+</body>
+
+</html>

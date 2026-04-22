@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Three.js</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+        }
+
+        #status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-family: monospace;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border: 2px solid #0f0;
+            font-size: 16px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="status">Loading...</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        const statusDiv = document.getElementById('status');
+
+        try {
+            statusDiv.innerHTML = 'Step 1: Importing Three.js...';
+
+            import * as THREE from 'three';
+            import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+            statusDiv.innerHTML += '<br>Step 2: Three.js imported successfully!';
+            statusDiv.innerHTML += '<br>THREE version: ' + THREE.REVISION;
+
+            // Create scene
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 10000);
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            statusDiv.innerHTML += '<br>Step 3: Scene created!';
+
+            // Add a simple cube
+            const geometry = new THREE.BoxGeometry(1, 1, 1);
+            const material = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+            const cube = new THREE.Mesh(geometry, material);
+            scene.add(cube);
+
+            // Add 10 stars
+            for (let i = 0; i < 10; i++) {
+                const starGeometry = new THREE.SphereGeometry(0.1, 16, 16);
+                const starMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const star = new THREE.Mesh(starGeometry, starMaterial);
+                star.position.set(
+                    (Math.random() - 0.5) * 10,
+                    (Math.random() - 0.5) * 10,
+                    (Math.random() - 0.5) * 10
+                );
+                scene.add(star);
+            }
+
+            camera.position.z = 5;
+
+            statusDiv.innerHTML += '<br>Step 4: Stars added!';
+            statusDiv.innerHTML += '<br><br>✅ Everything works!';
+            statusDiv.innerHTML += '<br>You should see a green cube and white stars.';
+
+            // Animation loop
+            function animate() {
+                requestAnimationFrame(animate);
+                cube.rotation.x += 0.01;
+                cube.rotation.y += 0.01;
+                renderer.render(scene, camera);
+            }
+            animate();
+
+        } catch (error) {
+            statusDiv.innerHTML += '<br><br>❌ ERROR: ' + error.message;
+            statusDiv.innerHTML += '<br>Stack: ' + error.stack;
+            console.error('Error:', error);
+        }
+    </script>
+</body>
+
+</html>

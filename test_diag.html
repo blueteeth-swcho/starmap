@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Page</title>
+</head>
+<body>
+    <h1>Test Results</h1>
+    <div id="results">Running tests...</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { STARS_DATA, PLANETS_DATA, GALAXIES_DATA } from './astro_data.js';
+
+        const results = [];
+
+        try {
+            if (THREE) {
+                results.push("Three.js loaded successfully.");
+            } else {
+                results.push("Three.js FAILED to load.");
+            }
+        } catch (e) {
+            results.push("Three.js error: " + e.message);
+        }
+
+        try {
+            if (STARS_DATA && STARS_DATA.length > 0) {
+                results.push("STARS_DATA loaded: " + STARS_DATA.length);
+            } else {
+                results.push("STARS_DATA FAILED or empty.");
+            }
+
+            if (PLANETS_DATA) {
+                results.push("PLANETS_DATA loaded: " + PLANETS_DATA.length);
+            }
+
+            if (GALAXIES_DATA) {
+                results.push("GALAXIES_DATA loaded: " + GALAXIES_DATA.length);
+            }
+        } catch (e) {
+            results.push("Data error: " + e.message);
+        }
+
+        document.getElementById('results').innerHTML = results.join('<br>');
+    </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Test Three.js</title>
+</head>
+
+<body>
+    <h1>Test Three.js</h1>
+    <div id="results">Running tests...</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        const results = [];
+        try {
+            if (THREE) {
+                results.push("Three.js loaded successfully. Version: " + THREE.REVISION);
+            } else {
+                results.push("Three.js FAILED to load.");
+            }
+        } catch (e) {
+            results.push("Three.js error: " + e.message);
+        }
+
+        document.getElementById('results').innerHTML = results.join('<br>');
+    </script>
+</body>
+
+</html>

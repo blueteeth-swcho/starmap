@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Module Loading</title>
+</head>
+<body>
+    <h1>Testing...</h1>
+    <script type="module">
+        console.log('Module script is running!');
+        
+        try {
+            import('./astro_data.js').then(module => {
+                console.log('Successfully imported astro_data.js');
+                console.log('STARS_DATA length:', module.STARS_DATA.length);
+                document.body.innerHTML += '<p>astro_data.js loaded successfully!</p>';
+                document.body.innerHTML += '<p>Number of stars: ' + module.STARS_DATA.length + '</p>';
+            }).catch(err => {
+                console.error('Failed to import:', err);
+                document.body.innerHTML += '<p>Error loading astro_data.js: ' + err.message + '</p>';
+            });
+        } catch (e) {
+            console.error('Error:', e);
+            document.body.innerHTML += '<p>Error: ' + e.message + '</p>';
+        }
+    </script>
+</body>
+</html>
