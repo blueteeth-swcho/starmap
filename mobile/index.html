@@ -1,0 +1,2568 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>별지도 · starmap</title>
+    <meta name="description" content="손 안에서 돌려보는 3D 별자리 지도. 자이로스코프로 하늘을 비추면 지금 그 방향의 별이 보입니다.">
+    <meta name="theme-color" content="#00040a">
+    <meta name="color-scheme" content="dark">
+
+    <!-- PWA / iOS 홈 화면 추가 -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="별지도">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
+    <link rel="icon" href="./icons/icon-192.png" sizes="192x192">
+
+    <style>
+        :root {
+            --bg: #00040a;
+            --glass: rgba(9, 15, 27, 0.72);
+            --glass-strong: rgba(6, 11, 21, 0.94);
+            --stroke: rgba(126, 172, 255, 0.20);
+            --stroke-strong: rgba(126, 172, 255, 0.38);
+            --text: #eaf2ff;
+            --muted: #90a2bd;
+            --accent: #8fc0ff;
+            --accent-warm: #ffd9a8;
+            --sab: env(safe-area-inset-bottom, 0px);
+            --sat: env(safe-area-inset-top, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow: hidden;
+            overscroll-behavior: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            position: fixed;
+            inset: 0;
+        }
+
+        #c {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+            background: radial-gradient(120% 90% at 50% 8%, #04101f 0%, #00040a 55%, #000205 100%);
+        }
+
+        #labels {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* ---------- 상단 바 ---------- */
+        #top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: calc(var(--sat) + 8px) 14px 18px;
+            pointer-events: none;
+            background: linear-gradient(180deg, rgba(0, 2, 6, 0.78) 0%, rgba(0, 2, 6, 0.35) 55%, rgba(0, 0, 0, 0) 100%);
+        }
+
+        #top .brand {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+
+        #top .mark {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #cfe6ff, #4f7fd6 45%, #0b1b38 100%);
+            box-shadow: 0 0 14px rgba(120, 170, 255, 0.6), inset 0 0 6px rgba(255, 255, 255, 0.35);
+            flex: none;
+        }
+
+        #top .t1 {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            line-height: 1.15;
+        }
+
+        #top .t2 {
+            font-size: 10.5px;
+            color: var(--muted);
+            letter-spacing: 0.01em;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 46vw;
+        }
+
+        .grow {
+            flex: 1 1 auto;
+        }
+
+        .icon-btn {
+            pointer-events: auto;
+            width: 38px;
+            height: 38px;
+            flex: none;
+            border-radius: 50%;
+            border: 1px solid var(--stroke);
+            background: var(--glass);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
+            backdrop-filter: blur(16px) saturate(140%);
+            color: var(--text);
+            font-size: 15px;
+            line-height: 1;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            transition: background 0.18s, border-color 0.18s, transform 0.12s;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.94);
+        }
+
+        .icon-btn.on {
+            background: linear-gradient(160deg, rgba(96, 150, 255, 0.55), rgba(50, 90, 180, 0.45));
+            border-color: var(--stroke-strong);
+            box-shadow: 0 0 16px rgba(90, 150, 255, 0.45);
+        }
+
+        #arReadout {
+            position: absolute;
+            top: calc(var(--sat) + 52px);
+            left: 50%;
+            transform: translateX(-50%) translateY(-6px);
+            z-index: 29;
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            color: #cfe1ff;
+            background: rgba(6, 12, 22, 0.6);
+            border: 1px solid rgba(126, 172, 255, 0.22);
+            padding: 5px 12px;
+            border-radius: 999px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s, transform 0.3s;
+            white-space: nowrap;
+        }
+
+        #arReadout.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        #arHint {
+            position: absolute;
+            left: 50%;
+            top: 46%;
+            transform: translate(-50%, -50%);
+            z-index: 28;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+            font-size: 13px;
+            line-height: 1.7;
+            color: #d8e8ff;
+            text-shadow: 0 2px 12px #000;
+        }
+
+        #arHint.show {
+            opacity: 1;
+        }
+
+        #arHint .big {
+            font-size: 26px;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        /* ---------- 하단 시트 ---------- */
+        #sheet {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 30;
+            background: linear-gradient(180deg, rgba(8, 14, 26, 0.93) 0%, rgba(4, 7, 14, 0.98) 100%);
+            -webkit-backdrop-filter: blur(22px) saturate(150%);
+            backdrop-filter: blur(22px) saturate(150%);
+            border-top: 1px solid var(--stroke);
+            border-radius: 20px 20px 0 0;
+            box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
+            transform: translateY(calc(100% - 62px - var(--sab)));
+            transition: transform 0.36s cubic-bezier(0.22, 0.85, 0.22, 1);
+            padding-bottom: var(--sab);
+            will-change: transform;
+            max-height: 82vh;
+            display: flex;
+            flex-direction: column;
+            touch-action: none;
+        }
+
+        #sheet.open {
+            transform: translateY(0);
+        }
+
+        #sheet.dragging {
+            transition: none;
+        }
+
+        #handle {
+            flex: none;
+            height: 62px;
+            padding: 6px 16px 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+
+        #handle .bar {
+            width: 38px;
+            height: 4px;
+            border-radius: 4px;
+            background: rgba(170, 200, 255, 0.35);
+            margin: 0 auto 2px;
+        }
+
+        #summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11.5px;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #summary .live {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #64d49a;
+            box-shadow: 0 0 8px #64d49a;
+            flex: none;
+        }
+
+        #summary b {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        #summary .chev {
+            margin-left: auto;
+            font-size: 12px;
+            color: var(--muted);
+            transition: transform 0.3s;
+        }
+
+        #sheet.open #summary .chev {
+            transform: rotate(180deg);
+        }
+
+        #sheetBody {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 0 16px 20px;
+            touch-action: pan-y;
+        }
+
+        .section-title {
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            color: #6f83a0;
+            text-transform: uppercase;
+            margin: 6px 0 8px;
+        }
+
+        .rows {
+            display: grid;
+            gap: 1px;
+            background: rgba(126, 172, 255, 0.08);
+            border: 1px solid rgba(126, 172, 255, 0.10);
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+
+        .row {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            padding: 10px 13px;
+            background: rgba(255, 255, 255, 0.017);
+            font-size: 12.5px;
+        }
+
+        .row .k {
+            color: var(--muted);
+            flex: none;
+            width: 52px;
+            font-size: 11.5px;
+        }
+
+        .row .v {
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .chips {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+            margin: -4px 0 14px;
+        }
+
+        .chip {
+            border: 1px solid var(--stroke);
+            background: rgba(255, 255, 255, 0.045);
+            color: var(--text);
+            font-size: 11.5px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-family: inherit;
+        }
+
+        .chip.active {
+            background: linear-gradient(160deg, rgba(96, 150, 255, 0.5), rgba(50, 90, 180, 0.35));
+            border-color: var(--stroke-strong);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .gbtn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            padding: 11px 4px 9px;
+            border-radius: 14px;
+            border: 1px solid var(--stroke);
+            background: rgba(255, 255, 255, 0.035);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 10.5px;
+            transition: background 0.15s, border-color 0.15s, transform 0.1s;
+        }
+
+        .gbtn:active {
+            transform: scale(0.97);
+            background: rgba(255, 255, 255, 0.09);
+        }
+
+        .gbtn .ic {
+            font-size: 17px;
+            line-height: 1;
+        }
+
+        .gbtn.on {
+            background: linear-gradient(160deg, rgba(96, 150, 255, 0.5), rgba(50, 90, 180, 0.35));
+            border-color: var(--stroke-strong);
+        }
+
+        /* ---------- 상세 카드 ---------- */
+        #details {
+            display: none;
+        }
+
+        #details.show {
+            display: block;
+            animation: fadeUp 0.28s ease;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .card {
+            border: 1px solid rgba(126, 172, 255, 0.22);
+            background: linear-gradient(165deg, rgba(28, 44, 74, 0.55), rgba(10, 16, 28, 0.6));
+            border-radius: 16px;
+            padding: 13px 14px 14px;
+            margin-bottom: 14px;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 7px;
+        }
+
+        .card-head .kind {
+            font-size: 10px;
+            padding: 3px 7px;
+            border-radius: 6px;
+            background: rgba(126, 172, 255, 0.16);
+            color: #b8d4ff;
+            flex: none;
+        }
+
+        .card-head .name {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .card-head .x {
+            margin-left: auto;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1;
+            flex: none;
+            display: grid;
+            place-items: center;
+        }
+
+        .card .desc {
+            font-size: 12px;
+            line-height: 1.65;
+            color: #c3d3e8;
+            margin: 0 0 10px;
+        }
+
+        .kv {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px 12px;
+            font-size: 11.5px;
+            border-top: 1px solid rgba(126, 172, 255, 0.13);
+            padding-top: 10px;
+        }
+
+        .kv div {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .kv span {
+            color: var(--muted);
+            flex: none;
+        }
+
+        .kv b {
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .hint {
+            font-size: 10.5px;
+            color: #6f83a0;
+            line-height: 1.6;
+            margin: 0 0 4px;
+        }
+
+        .hint b {
+            color: #9ab2d4;
+            font-weight: 600;
+        }
+
+        /* ---------- 로딩 ---------- */
+        #loading {
+            position: absolute;
+            inset: 0;
+            z-index: 60;
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            gap: 18px;
+            background: radial-gradient(90% 70% at 50% 42%, #061224 0%, #00040a 62%, #000205 100%);
+            transition: opacity 0.6s ease;
+        }
+
+        #loading.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .ring {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(126, 172, 255, 0.16);
+            border-top-color: #8fc0ff;
+            animation: spin 1.1s linear infinite;
+            position: relative;
+        }
+
+        .ring::after {
+            content: "";
+            position: absolute;
+            inset: 12px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(140, 190, 255, 0.85), rgba(50, 90, 170, 0.15) 62%, transparent 70%);
+            animation: pulse 2.4s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 0.45;
+                transform: scale(0.92);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.06);
+            }
+        }
+
+        #loading .lt {
+            font-size: 15px;
+            letter-spacing: 0.22em;
+            color: #dcebff;
+            font-weight: 600;
+        }
+
+        #loading .ls {
+            font-size: 11.5px;
+            color: var(--muted);
+            margin-top: -8px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .pbar {
+            width: 148px;
+            height: 2.5px;
+            border-radius: 3px;
+            background: rgba(126, 172, 255, 0.14);
+            overflow: hidden;
+        }
+
+        .pbar i {
+            display: block;
+            height: 100%;
+            width: 0%;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #4f7fd6, #b8ddff);
+            transition: width 0.4s ease;
+        }
+
+        #toast {
+            position: absolute;
+            left: 50%;
+            top: calc(var(--sat) + 96px);
+            transform: translate(-50%, -8px);
+            z-index: 45;
+            max-width: 84vw;
+            padding: 10px 15px;
+            border-radius: 12px;
+            background: rgba(8, 14, 26, 0.94);
+            border: 1px solid var(--stroke);
+            color: #dbe9ff;
+            font-size: 12px;
+            line-height: 1.5;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.28s, transform 0.28s;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (max-height: 560px) {
+            #toast { top: calc(var(--sat) + 84px); font-size: 11.5px; padding: 8px 12px; }
+        }
+
+        /* ---------- 3D 라벨 ---------- */
+        .star-label {
+            font-size: 9px;
+            line-height: 1;
+            color: rgba(196, 214, 240, 0.72);
+            white-space: nowrap;
+            text-shadow: 0 0 6px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9);
+            transform: translateY(-2px);
+            pointer-events: none;
+        }
+
+        .star-label.sel {
+            color: #ffe98a;
+            font-weight: 700;
+            font-size: 10px;
+        }
+
+        .planet-label {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #ffffff;
+            background: rgba(3, 8, 16, 0.62);
+            border: 1px solid rgba(140, 180, 255, 0.3);
+            padding: 2px 6px;
+            border-radius: 6px;
+            white-space: nowrap;
+            text-shadow: 0 1px 3px #000;
+            pointer-events: none;
+        }
+
+        .galaxy-label {
+            font-size: 9.5px;
+            color: #b9c9ff;
+            letter-spacing: 0.02em;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0.9;
+        }
+
+        .dir-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            color: rgba(160, 196, 255, 0.62);
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.9);
+            pointer-events: none;
+        }
+
+        /* 작은 화면(가로 모드 포함) */
+        @media (max-height: 480px) {
+            #sheet {
+                max-height: 88vh;
+            }
+
+            .grid {
+                grid-template-columns: repeat(6, 1fr);
+            }
+
+            .gbtn {
+                padding: 8px 2px 6px;
+            }
+
+            .gbtn .ic {
+                font-size: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="c"></canvas>
+    <div id="labels"></div>
+
+    <header id="top">
+        <div class="brand">
+            <div class="mark"></div>
+            <div>
+                <div class="t1">별지도</div>
+                <div class="t2" id="locLabel">서울 · 37.57°N 126.98°E</div>
+            </div>
+        </div>
+        <div class="grow"></div>
+        <button class="icon-btn" id="btnAr" aria-label="자이로 AR 모드" title="자이로 AR 모드">⌖</button>
+        <button class="icon-btn" id="btnMenu" aria-label="관측 정보 열기" title="관측 정보">☰</button>
+    </header>
+
+    <div id="arReadout">방위 --° · 고도 --°</div>
+
+    <div id="arHint">
+        <span class="big">📱✨</span>
+        폰을 하늘로 들어 보세요<br>
+        <span style="font-size:11px;opacity:.75">좌우로 밀면 방위를 미세 조정할 수 있어요</span>
+    </div>
+
+    <section id="sheet" aria-label="관측 정보">
+        <div id="handle">
+            <div class="bar"></div>
+            <div id="summary">
+                <span class="live"></span>
+                <span>관측 정보 · <b id="sumTime">--:--</b> · <span id="sumPlace">서울</span></span>
+                <span class="chev">︿</span>
+            </div>
+        </div>
+        <div id="sheetBody">
+            <div id="details"></div>
+
+            <div class="section-title">관측 지점</div>
+            <div class="rows">
+                <div class="row"><span class="k">위치</span><span class="v" id="locText">서울</span></div>
+                <div class="row"><span class="k">좌표</span><span class="v" id="coordText">37.57°N 126.98°E</span></div>
+                <div class="row"><span class="k">시각</span><span class="v" id="timeText">--:--:--</span></div>
+                <div class="row"><span class="k">날짜</span><span class="v" id="dateText">-</span></div>
+            </div>
+            <div class="chips">
+                <button class="chip" data-place="seoul">서울</button>
+                <button class="chip" data-place="yangju">양주 광사동</button>
+                <button class="chip" id="chipGps">📍 내 위치</button>
+            </div>
+
+            <div class="section-title">보기 · 조작</div>
+            <div class="grid">
+                <button class="gbtn" id="gHome"><span class="ic">🏠</span>처음 시점</button>
+                <button class="gbtn" id="gZoomIn"><span class="ic">➕</span>확대</button>
+                <button class="gbtn" id="gZoomOut"><span class="ic">➖</span>축소</button>
+                <button class="gbtn" id="gRotate"><span class="ic">🔄</span>자전</button>
+                <button class="gbtn" id="gAr"><span class="ic">🧭</span>AR 모드</button>
+                <button class="gbtn" id="gGps"><span class="ic">📍</span>위치 갱신</button>
+            </div>
+
+            <p class="hint">
+                한 손가락으로 <b>돌리고</b>, 두 손가락으로 <b>확대</b>, 별을 <b>톡</b> 누르면 자세히 보여요.<br>
+                아이폰 사파리 <b>공유 → 홈 화면에 추가</b>를 하면 앱처럼 전체 화면으로 열립니다.
+            </p>
+        </div>
+    </section>
+
+    <div id="toast"></div>
+
+    <div id="loading">
+        <div class="ring"></div>
+        <div class="lt">STARMAP</div>
+        <div class="ls" id="loadStatus">별자리 데이터를 준비하는 중…</div>
+        <div class="pbar"><i id="pbarFill"></i></div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        import { STARS_DATA, PLANETS_DATA, GALAXIES_DATA } from '../astro_data.js';
+
+        // =========================================================================
+        //  0. 오류 수집 (테스트/디버그용)
+        // =========================================================================
+        const errors = [];
+        window.addEventListener('error', (e) => {
+            errors.push(String((e && (e.message || e.error)) || 'error'));
+        });
+        window.addEventListener('unhandledrejection', (e) => {
+            errors.push('promise: ' + String(e && e.reason));
+        });
+
+        const D2R = Math.PI / 180;
+        const R2D = 180 / Math.PI;
+        const STAR_SCALE = 5000;
+
+        const PLACES = {
+            seoul: { name: '서울', lat: 37.5665, lon: 126.9780 },
+            yangju: { name: '양주 광사동', lat: 37.7906, lon: 127.0453 }
+        };
+
+        const state = {
+            lat: PLACES.seoul.lat,
+            lon: PLACES.seoul.lon,
+            placeName: '서울',
+            gps: false,
+            jd: 0,
+            lst: 0,
+            yaw: 168,          // 시선 방위각(°)
+            pitch: 30,         // 시선 고도(°)
+            fov: 62,
+            ar: false,
+            arYawOffset: 0,
+            autoRotate: false,
+            selected: null
+        };
+
+        // =========================================================================
+        //  1. 천문 계산 (PC 버전과 동일한 식)
+        // =========================================================================
+        function getCurrentJulianDate() {
+            return (Date.now() / 86400000) + 2440587.5;
+        }
+
+        function getLocalSiderealTime(longitude, jd) {
+            const T = (jd - 2451545.0) / 36525.0;
+            let theta = 280.46061837 + 360.98564736629 * (jd - 2451545.0) +
+                0.000387933 * T * T - T * T * T / 38710000.0;
+            theta = theta % 360;
+            if (theta < 0) theta += 360;
+            return (theta + longitude) % 360;
+        }
+
+        function raDecToAzAlt(ra, dec, lat, lst) {
+            const raDeg = ra * 15;
+            let ha = lst - raDeg;
+            if (ha < 0) ha += 360;
+            if (ha > 360) ha -= 360;
+
+            const haRad = ha * D2R;
+            const decRad = dec * D2R;
+            const latRad = lat * D2R;
+
+            const sinAlt = Math.sin(decRad) * Math.sin(latRad) +
+                Math.cos(decRad) * Math.cos(latRad) * Math.cos(haRad);
+            const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * R2D;
+
+            const cosAz = (Math.sin(decRad) - Math.sin(latRad) * sinAlt) /
+                (Math.cos(latRad) * Math.cos(Math.asin(Math.max(-1, Math.min(1, sinAlt)))));
+            let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) * R2D;
+            if (Math.sin(haRad) > 0) az = 360 - az;
+
+            return { azimuth: az, altitude: alt };
+        }
+
+        function azAltToVector3(azimuth, altitude, radius = STAR_SCALE) {
+            const az = azimuth * D2R;
+            const alt = altitude * D2R;
+            const y = radius * Math.sin(alt);
+            const h = radius * Math.cos(alt);
+            return new THREE.Vector3(h * Math.sin(az), y, -h * Math.cos(az));
+        }
+
+        function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+        // =========================================================================
+        //  2. 렌더러 / 카메라 / 씬
+        // =========================================================================
+        const canvas = document.getElementById('c');
+        const labelHost = document.getElementById('labels');
+
+        let renderer;
+        try {
+            renderer = new THREE.WebGLRenderer({
+                canvas,
+                antialias: true,
+                alpha: false,
+                powerPreference: 'high-performance'
+            });
+        } catch (err) {
+            errors.push('webgl: ' + err);
+            document.getElementById('loadStatus').textContent = '이 브라우저에서는 3D를 열 수 없습니다.';
+            throw err;
+        }
+
+        const DPR = Math.min(window.devicePixelRatio || 1, 2);
+        renderer.setPixelRatio(DPR);
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+        renderer.setClearColor(0x000308, 1);
+
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(state.fov, window.innerWidth / window.innerHeight, 1, 40000);
+        camera.position.set(0, 0, 0);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0';
+        labelRenderer.domElement.style.left = '0';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        labelHost.appendChild(labelRenderer.domElement);
+
+        // =========================================================================
+        //  3. 텍스처 (글로우 / 은하 / 달 / 태양)
+        // =========================================================================
+        function makeGlowTexture() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 128;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            g.addColorStop(0.0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.18, 'rgba(255,255,255,0.72)');
+            g.addColorStop(0.42, 'rgba(255,255,255,0.22)');
+            g.addColorStop(0.72, 'rgba(255,255,255,0.05)');
+            g.addColorStop(1.0, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 128, 128);
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+        const GLOW_TEX = makeGlowTexture();
+
+        function createSunTexture() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 256;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+            g.addColorStop(0, '#fffef2');
+            g.addColorStop(0.3, '#ffe27a');
+            g.addColorStop(0.62, '#ffb43a');
+            g.addColorStop(1, '#ff8a12');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 30; i++) {
+                const x = Math.random() * 256, y = Math.random() * 256, r = Math.random() * 16 + 6;
+                const gg = ctx.createRadialGradient(x, y, 0, x, y, r);
+                gg.addColorStop(0, 'rgba(255,110,0,0.25)');
+                gg.addColorStop(1, 'rgba(255,110,0,0)');
+                ctx.fillStyle = gg;
+                ctx.fillRect(0, 0, 256, 256);
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+
+        function createJupiterTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            const bands = ['#c9a870', '#b8956a', '#d8ab7c', '#c29768', '#ab845c', '#d2a878', '#b48d62'];
+            const bandH = 256 / bands.length;
+            bands.forEach((col, i) => {
+                ctx.fillStyle = col;
+                ctx.fillRect(0, i * bandH, 256, bandH + 1);
+                for (let j = 0; j < 8; j++) {
+                    const swirl = Math.random() * 256;
+                    const sy = i * bandH + bandH / 2 + (Math.random() - 0.5) * bandH;
+                    ctx.fillStyle = `rgba(${200 + Math.random() * 50},${150 + Math.random() * 50},${100 + Math.random() * 30},0.28)`;
+                    ctx.beginPath();
+                    ctx.ellipse(swirl, sy, 14 + Math.random() * 12, 3 + Math.random() * 3, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+            const grs = ctx.createRadialGradient(196, 150, 3, 196, 150, 22);
+            grs.addColorStop(0, '#d45555');
+            grs.addColorStop(1, 'rgba(170,68,68,0)');
+            ctx.fillStyle = grs;
+            ctx.beginPath();
+            ctx.ellipse(196, 150, 26, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+
+        function createMoonTexture(phase) {
+            const c = document.createElement('canvas');
+            c.width = c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#c9c9c9';
+            ctx.beginPath();
+            ctx.arc(128, 128, 122, 0, Math.PI * 2);
+            ctx.fill();
+            for (let i = 0; i < 26; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const d = Math.random() * 108;
+                const x = 128 + Math.cos(a) * d;
+                const y = 128 + Math.sin(a) * d;
+                const r = 3 + Math.random() * 13;
+                ctx.fillStyle = `rgba(${120 + Math.random() * 40},${120 + Math.random() * 40},${125 + Math.random() * 40},0.55)`;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = '#000';
+            ctx.globalAlpha = 0.86;
+            if (phase < 0.5) {
+                const w = (0.5 - phase) * 2 * 122;
+                ctx.beginPath();
+                ctx.arc(128 - w, 128, 122, 0, Math.PI * 2);
+                ctx.arc(128, 128, 122, Math.PI / 2, -Math.PI / 2, true);
+                ctx.fill();
+            } else {
+                const w = (phase - 0.5) * 2 * 122;
+                ctx.beginPath();
+                ctx.arc(128 + w, 128, 122, 0, Math.PI * 2);
+                ctx.arc(128, 128, 122, -Math.PI / 2, Math.PI / 2, true);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+
+        // --- 은하 이미지(실사) ---
+        // assets/ 는 저장소 루트의 실제 천체 사진을 모바일에 맞게 다듬은 사본입니다.
+        // 실패하면 루트 원본 → 절차적 텍스처 순으로 떨어집니다.
+        const GALAXY_META = {
+            'Andromeda Galaxy': {
+                file: 'assets/andromeda.jpg', fallbacks: ['../andromeda.png', '../andromeda_full.png'],
+                aspect: 900 / 607, tilt: 0.62, scale: 1.0, tint: 0xffe9d0
+            },
+            'Triangulum Galaxy': {
+                file: 'assets/triangulum.jpg', fallbacks: ['../triangulum.png'],
+                aspect: 860 / 483, tilt: 0.25, scale: 0.82, tint: 0xffdcc8
+            },
+            'Large Magellanic Cloud': {
+                file: 'assets/lmc.jpg', fallbacks: ['../lmc.png'],
+                aspect: 805 / 900, tilt: -0.2, scale: 1.0, tint: 0xdce8ff
+            },
+            'Small Magellanic Cloud': {
+                file: 'assets/smc.jpg', fallbacks: ['../smc.png'],
+                aspect: 900 / 796, tilt: 0.35, scale: 0.8, tint: 0xdce8ff
+            }
+        };
+
+        const texLoader = new THREE.TextureLoader();
+        texLoader.setCrossOrigin('anonymous');
+
+        function loadOne(url) {
+            return new Promise((resolve) => {
+                texLoader.load(
+                    url,
+                    (tex) => {
+                        tex.colorSpace = THREE.SRGBColorSpace;
+                        tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+                        tex.minFilter = THREE.LinearMipmapLinearFilter;
+                        tex.generateMipmaps = true;
+                        resolve(tex);
+                    },
+                    undefined,
+                    () => resolve(null)
+                );
+            });
+        }
+
+        async function loadGalaxyTexture(meta) {
+            const urls = [meta.file, ...meta.fallbacks];
+            for (const u of urls) {
+                const t = await loadOne(u);
+                if (t) return t;
+            }
+            return null;
+        }
+
+        // 이미지가 모두 없을 때를 위한 절차적 은하 (최후 fallback)
+        function proceduralGalaxyTexture(kind) {
+            const S = 256;
+            const c = document.createElement('canvas');
+            c.width = c.height = S;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, S, S);
+            const cx = S / 2, cy = S / 2;
+
+            const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, S * 0.34);
+            core.addColorStop(0, 'rgba(255,248,225,0.95)');
+            core.addColorStop(0.22, 'rgba(255,232,190,0.55)');
+            core.addColorStop(0.6, 'rgba(190,180,235,0.16)');
+            core.addColorStop(1, 'rgba(120,120,200,0)');
+            ctx.fillStyle = core;
+            ctx.fillRect(0, 0, S, S);
+
+            if (kind === 'spiral') {
+                for (let arm = 0; arm < 2; arm++) {
+                    for (let i = 0; i < 520; i++) {
+                        const dist = 8 + Math.random() * (S * 0.44);
+                        const ang = arm * Math.PI + dist / (S * 0.1) + (Math.random() - 0.5) * 0.55;
+                        const spread = (Math.random() - 0.5) * dist * 0.34;
+                        const x = cx + Math.cos(ang) * dist + Math.cos(ang + Math.PI / 2) * spread;
+                        const y = cy + Math.sin(ang) * dist * 0.42 + Math.sin(ang + Math.PI / 2) * spread * 0.42;
+                        const b = Math.random() * 0.7 + 0.25;
+                        ctx.fillStyle = Math.random() > 0.5
+                            ? `rgba(255,255,250,${b})` : `rgba(190,215,255,${b * 0.9})`;
+                        ctx.beginPath();
+                        ctx.arc(x, y, Math.random() * 1.5 + 0.4, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else {
+                for (let k = 0; k < 14; k++) {
+                    const px = cx + (Math.random() - 0.5) * S * 0.5;
+                    const py = cy + (Math.random() - 0.5) * S * 0.42;
+                    const rr = 14 + Math.random() * 34;
+                    const gg = ctx.createRadialGradient(px, py, 0, px, py, rr);
+                    gg.addColorStop(0, 'rgba(210,220,255,0.22)');
+                    gg.addColorStop(1, 'rgba(160,170,220,0)');
+                    ctx.fillStyle = gg;
+                    ctx.fillRect(0, 0, S, S);
+                    for (let i = 0; i < 90; i++) {
+                        const a = Math.random() * Math.PI * 2;
+                        const d = Math.random() * rr;
+                        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.6 + 0.15})`;
+                        ctx.beginPath();
+                        ctx.arc(px + Math.cos(a) * d, py + Math.sin(a) * d, Math.random() * 1.1 + 0.3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
+
+        // =========================================================================
+        //  4. 포인트 셰이더 (은하수 / 배경 별)
+        // =========================================================================
+        const pointUniforms = { uProj: { value: 1000 } };
+
+        const POINT_VERT = `
+            attribute vec3 aColor;
+            attribute float aSize;
+            attribute float aAlpha;
+            uniform float uProj;
+            varying vec3 vColor;
+            varying float vAlpha;
+            void main() {
+                vColor = aColor;
+                vAlpha = aAlpha;
+                vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                gl_PointSize = clamp(aSize * uProj / max(-mv.z, 1.0), 0.9, 240.0);
+                gl_Position = projectionMatrix * mv;
+            }
+        `;
+
+        const POINT_FRAG = `
+            varying vec3 vColor;
+            varying float vAlpha;
+            void main() {
+                vec2 p = gl_PointCoord - vec2(0.5);
+                float d = length(p);
+                if (d > 0.5) discard;
+                float a = smoothstep(0.5, 0.02, d);
+                a = pow(a, 1.55);
+                gl_FragColor = vec4(vColor, a * vAlpha);
+            }
+        `;
+
+        function makePointsMaterial() {
+            return new THREE.ShaderMaterial({
+                uniforms: pointUniforms,
+                vertexShader: POINT_VERT,
+                fragmentShader: POINT_FRAG,
+                transparent: true,
+                depthWrite: false,
+                depthTest: true,
+                blending: THREE.AdditiveBlending
+            });
+        }
+
+        // =========================================================================
+        //  5. 은하수 — 은하좌표계 기반 다층 성운
+        // =========================================================================
+        // 은하좌표(l, b) → 적도좌표 변환 행렬 (J2000)
+        const MW_MATRIX = [
+            [-0.0548755604, -0.8734370902, -0.4838350155],
+            [0.4941094279, -0.4448296300, 0.7469822445],
+            [-0.8676661490, -0.1980763734, 0.4559837762]
+        ];
+
+        function galToEq(lDeg, bDeg) {
+            const l = lDeg * D2R, b = bDeg * D2R;
+            const xg = Math.cos(b) * Math.cos(l);
+            const yg = Math.cos(b) * Math.sin(l);
+            const zg = Math.sin(b);
+            const xe = MW_MATRIX[0][0] * xg + MW_MATRIX[0][1] * yg + MW_MATRIX[0][2] * zg;
+            const ye = MW_MATRIX[1][0] * xg + MW_MATRIX[1][1] * yg + MW_MATRIX[1][2] * zg;
+            const ze = MW_MATRIX[2][0] * xg + MW_MATRIX[2][1] * yg + MW_MATRIX[2][2] * zg;
+            const dec = Math.asin(clamp(ze, -1, 1)) * R2D;
+            let ra = Math.atan2(ye, xe) * R2D;
+            if (ra < 0) ra += 360;
+            return { ra: ra / 15, dec };
+        }
+
+        function gauss() {
+            let u = 0, v = 0;
+            while (u === 0) u = Math.random();
+            while (v === 0) v = Math.random();
+            return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        }
+
+        // 색 팔레트: 은하 중심(따뜻한 노랑) → 외곽(푸른 백색)
+        function mwColor(lDeg, warmBoost) {
+            const t = (Math.cos(lDeg * D2R) + 1) / 2; // 1 = 중심, 0 = 반은하방향
+            const warm = [1.0, 0.87, 0.70];
+            const mid = [0.93, 0.93, 1.0];
+            const cool = [0.66, 0.78, 1.0];
+            const r = Math.random();
+            let base;
+            if (r < 0.055) base = [1.0, 0.72, 0.78];       // HII 영역(분홍)
+            else if (r < 0.14) base = [0.72, 0.86, 1.0];   // 젊은 푸른 별
+            else if (t > 0.55) base = warm;
+            else if (t > 0.25) base = mid;
+            else base = cool;
+            const k = 0.92 + Math.random() * 0.16;
+            return [
+                clamp(base[0] * k * (1 + warmBoost), 0, 1.4),
+                clamp(base[1] * k, 0, 1.4),
+                clamp(base[2] * k * (1 - warmBoost * 0.5), 0, 1.4)
+            ];
+        }
+
+        const MW_BMAX = 44;
+
+        const milkyWay = {
+            group: null,
+            band: null,
+            bandGeo: null,
+            bandRa: null,
+            bandDec: null,
+            bandVerts: 0,
+            spark: null,
+            sparkGeo: null,
+            sparkRa: null,
+            sparkDec: null,
+            sparkCount: 0
+        };
+
+        // 성운 띠 텍스처 (은하좌표 경도 → 색온도, 위도 → 두께/광량)
+        function makeMilkyWayTexture() {
+            const W = 1536, H = 384;
+            const cv = document.createElement('canvas');
+            cv.width = W;
+            cv.height = H;
+            const ctx = cv.getContext('2d');
+            const img = ctx.createImageData(W, H);
+            const data = img.data;
+
+            const hash = (x, y) => {
+                const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+                return n - Math.floor(n);
+            };
+            const vnoise = (x, y) => {
+                const xi = Math.floor(x), yi = Math.floor(y);
+                const xf = x - xi, yf = y - yi;
+                const u = xf * xf * (3 - 2 * xf), v2 = yf * yf * (3 - 2 * yf);
+                const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+                return a * (1 - u) * (1 - v2) + b * u * (1 - v2) + c * (1 - u) * v2 + d * u * v2;
+            };
+            const fbm = (x, y, oct) => {
+                let s = 0, amp = 0.5, f = 1;
+                for (let i = 0; i < oct; i++) { s += amp * vnoise(x * f, y * f); f *= 2.13; amp *= 0.5; }
+                return s;
+            };
+
+            for (let y = 0; y < H; y++) {
+                const v = y / (H - 1);
+                const b = (0.5 - v) * 2 * MW_BMAX;
+                for (let x = 0; x < W; x++) {
+                    const l = (x / W) * 360;
+                    const lr = l * D2R;
+
+                    const sigma = 3.6 + 2.8 * (0.5 + 0.5 * Math.cos(lr));
+                    let a = Math.exp(-(b * b) / (2 * sigma * sigma));
+                    a += 0.06 * Math.exp(-(b * b) / (2 * Math.pow(sigma * 1.9, 2)));
+
+                    const clump = 0.55 + 0.45 * Math.sin(lr * 3 + 0.8) * Math.sin(lr * 7 + 2.1);
+                    const grain = fbm(Math.cos(lr) * 3.4 + 11, Math.sin(lr) * 3.4 + b * 0.17, 4);
+                    a *= 0.42 + 0.78 * clamp(clump * 0.75 + grain * 0.95, 0, 1.5);
+
+                    const laneB = -2.2 + 2.0 * Math.sin(lr * 2 + 0.7) + 0.8 * Math.sin(lr * 5);
+                    const lane = Math.exp(-Math.pow(b - laneB, 2) / (2 * 1.4 * 1.4));
+                    a *= 1 - 0.60 * lane * (0.55 + 0.45 * Math.sin(lr * 1.7 + 1.9));
+
+                    const dL = Math.abs(((l + 180) % 360) - 180);
+                    a += 0.50 * Math.exp(-(dL * dL) / (2 * 20 * 20)) * Math.exp(-(b * b) / (2 * 7 * 7));
+
+                    a = clamp(Math.pow(clamp(a, 0, 1.4), 1.55) * 0.85, 0, 1.0);
+
+                    const warm = 0.5 + 0.5 * Math.cos(lr);
+                    const r = 0.74 + 0.26 * warm;
+                    const g = 0.80 + 0.20 * warm;
+                    const bl = 0.98 - 0.14 * warm;
+
+                    const i = (y * W + x) * 4;
+                    data[i] = clamp(r * a, 0, 1) * 255;
+                    data[i + 1] = clamp(g * a, 0, 1) * 255;
+                    data[i + 2] = clamp(bl * a, 0, 1) * 255;
+                    data[i + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+
+            const tex = new THREE.CanvasTexture(cv);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+            return tex;
+        }
+
+        // 은하수 띠 메시 + 미세 별빛 파티클
+        function buildMilkyWay() {
+            const group = new THREE.Group();
+            group.renderOrder = -2;
+            scene.add(group);
+            milkyWay.group = group;
+
+            // 1) 띠 (은하좌표 격자 → 천구)
+            const segL = 256, segB = 26;
+            const verts = (segL + 1) * (segB + 1);
+            const pos = new Float32Array(verts * 3);
+            const uv = new Float32Array(verts * 2);
+            const raArr = new Float32Array(verts);
+            const decArr = new Float32Array(verts);
+            const idx = [];
+
+            let vi = 0;
+            for (let i = 0; i <= segL; i++) {
+                const l = (i / segL) * 360;
+                for (let j = 0; j <= segB; j++) {
+                    const b = -MW_BMAX + (j / segB) * 2 * MW_BMAX;
+                    const eq = galToEq(l, b);
+                    raArr[vi] = eq.ra;
+                    decArr[vi] = eq.dec;
+                    uv[vi * 2] = i / segL;
+                    uv[vi * 2 + 1] = j / segB;
+                    vi++;
+                }
+            }
+            for (let i = 0; i < segL; i++) {
+                for (let j = 0; j < segB; j++) {
+                    const a0 = i * (segB + 1) + j;
+                    const b0 = (i + 1) * (segB + 1) + j;
+                    idx.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1);
+                }
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+            geo.setIndex(idx);
+
+            const band = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+                map: makeMilkyWayTexture(),
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                side: THREE.DoubleSide,
+                opacity: 0.28
+            }));
+            band.frustumCulled = false;
+            band.renderOrder = -2;
+            group.add(band);
+
+            milkyWay.band = band;
+            milkyWay.bandGeo = geo;
+            milkyWay.bandRa = raArr;
+            milkyWay.bandDec = decArr;
+            milkyWay.bandVerts = verts;
+
+            // 2) 띠 위 미세 별빛 (입체감)
+            const N = 24000;
+            const spos = new Float32Array(N * 3);
+            const scol = new Float32Array(N * 3);
+            const ssize = new Float32Array(N);
+            const salpha = new Float32Array(N);
+            const sra = new Float32Array(N);
+            const sdec = new Float32Array(N);
+
+            let n = 0;
+            for (let i = 0; i < N; i++) {
+                const l = Math.random() * 360;
+                const w = 4.6 * (1 + 0.6 * Math.cos(l * D2R));
+                let b = gauss() * w * 0.55;
+                const rift = 1.3 * Math.sin(2 * l * D2R + 1.1) - 0.4;
+                if (Math.abs(b - rift) < 0.8 && Math.random() < 0.55) b += Math.sign(b - rift + 1e-6) * 1.6;
+                b = clamp(b, -60, 60);
+
+                const eq = galToEq(l, b);
+                sra[n] = eq.ra;
+                sdec[n] = eq.dec;
+
+                const c = mwColor(l, 0.02);
+                scol[n * 3] = c[0];
+                scol[n * 3 + 1] = c[1];
+                scol[n * 3 + 2] = c[2];
+
+                const near = Math.exp(-(b * b) / (2 * 16));
+                ssize[n] = 4 + Math.random() * 9 + near * 3;
+                salpha[n] = 0.24 + Math.random() * 0.55;
+                n++;
+            }
+
+            const sgeo = new THREE.BufferGeometry();
+            sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+            sgeo.setAttribute('aColor', new THREE.BufferAttribute(scol, 3));
+            sgeo.setAttribute('aSize', new THREE.BufferAttribute(ssize, 1));
+            sgeo.setAttribute('aAlpha', new THREE.BufferAttribute(salpha, 1));
+
+            const spark = new THREE.Points(sgeo, makePointsMaterial());
+            spark.frustumCulled = false;
+            group.add(spark);
+
+            milkyWay.spark = spark;
+            milkyWay.sparkGeo = sgeo;
+            milkyWay.sparkRa = sra;
+            milkyWay.sparkDec = sdec;
+            milkyWay.sparkCount = n;
+        }
+
+        function updateMilkyWay() {
+            if (!milkyWay.bandGeo) return;
+            const R = STAR_SCALE * 0.99;
+
+            const bAttr = milkyWay.bandGeo.getAttribute('position');
+            const bp = bAttr.array;
+            const bra = milkyWay.bandRa, bdec = milkyWay.bandDec;
+            for (let i = 0; i < milkyWay.bandVerts; i++) {
+                const { azimuth, altitude } = raDecToAzAlt(bra[i], bdec[i], state.lat, state.lst);
+                const az = azimuth * D2R, alt = altitude * D2R;
+                const h = R * Math.cos(alt);
+                bp[i * 3] = h * Math.sin(az);
+                bp[i * 3 + 1] = R * Math.sin(alt);
+                bp[i * 3 + 2] = -h * Math.cos(az);
+            }
+            bAttr.needsUpdate = true;
+            milkyWay.bandGeo.computeBoundingSphere();
+
+            const sAttr = milkyWay.sparkGeo.getAttribute('position');
+            const sp = sAttr.array;
+            const sra = milkyWay.sparkRa, sdec = milkyWay.sparkDec;
+            const SR = STAR_SCALE * 0.985;
+            for (let i = 0; i < milkyWay.sparkCount; i++) {
+                const { azimuth, altitude } = raDecToAzAlt(sra[i], sdec[i], state.lat, state.lst);
+                const az = azimuth * D2R, alt = altitude * D2R;
+                const h = SR * Math.cos(alt);
+                sp[i * 3] = h * Math.sin(az);
+                sp[i * 3 + 1] = SR * Math.sin(alt);
+                sp[i * 3 + 2] = -h * Math.cos(az);
+            }
+            sAttr.needsUpdate = true;
+        }
+
+        // =========================================================================
+        //  6. 별 / 행성 / 은하 / 나침반 / 지평선
+        // =========================================================================
+        const starObjects = [];
+        const planetObjects = [];
+        const galaxyObjects = [];
+        const clickable = [];
+        const labels = [];          // { obj, el, kind, ref }
+        const constellationGroups = {}; // 별자리 이름 → mesh[]
+
+        // --- 배경 별 (분위기용) ---
+        let backgroundPoints = null;
+        function buildBackgroundStars() {
+            const N = 2800;
+            const pos = new Float32Array(N * 3);
+            const col = new Float32Array(N * 3);
+            const siz = new Float32Array(N);
+            const alp = new Float32Array(N);
+            for (let i = 0; i < N; i++) {
+                const u = Math.random() * 2 - 1;
+                const th = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(1 - u * u);
+                const R = STAR_SCALE * 1.55;
+                pos[i * 3] = R * r * Math.cos(th);
+                pos[i * 3 + 1] = R * u;
+                pos[i * 3 + 2] = R * r * Math.sin(th);
+                const k = Math.random();
+                const c = k > 0.86 ? [1, 0.9, 0.78] : (k > 0.66 ? [0.78, 0.88, 1] : [0.96, 0.97, 1]);
+                const b = 0.55 + Math.random() * 0.45;
+                col[i * 3] = c[0] * b; col[i * 3 + 1] = c[1] * b; col[i * 3 + 2] = c[2] * b;
+                siz[i] = 8 + Math.random() * 26;
+                alp[i] = 0.18 + Math.random() * 0.55;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+            geo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+            geo.setAttribute('aAlpha', new THREE.BufferAttribute(alp, 1));
+            const p = new THREE.Points(geo, makePointsMaterial());
+            p.frustumCulled = false;
+            scene.add(p);
+            backgroundPoints = p;
+        }
+
+        // --- 주요 별 ---
+        function addLabel(parent, text, className, offsetVec) {
+            const div = document.createElement('div');
+            div.className = className;
+            div.textContent = text;
+            const obj = new CSS2DObject(div);
+            if (offsetVec) obj.position.copy(offsetVec);
+            parent.add(obj);
+            return { obj, div };
+        }
+
+        function tangentUp(pos, radius) {
+            const radial = pos.clone().normalize();
+            const right = new THREE.Vector3().crossVectors(radial, new THREE.Vector3(0, 1, 0));
+            if (right.lengthSq() < 0.001) right.set(1, 0, 0);
+            right.normalize();
+            return new THREE.Vector3().crossVectors(right, radial).normalize().multiplyScalar(radius);
+        }
+
+        function buildStars() {
+            STARS_DATA.forEach((star) => {
+                const radius = Math.max(12.5, (5 - star.mag) * 7.5);
+                const color = star.color || 0xffffff;
+
+                const mesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(radius, 14, 14),
+                    new THREE.MeshBasicMaterial({ color })
+                );
+                mesh.userData = {
+                    type: 'star',
+                    data: star,
+                    baseColor: color,
+                    baseRadius: radius
+                };
+
+                const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: GLOW_TEX,
+                    color,
+                    transparent: true,
+                    opacity: 0.78,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                glow.scale.setScalar(radius * 8.5);
+                glow.userData.isGlow = true;
+                mesh.add(glow);
+
+                if (star.mag <= 2.1 || star.isBigDipper) {
+                    const lbl = addLabel(mesh, star.name, 'star-label', tangentUp(mesh.position, radius * 3 + 26));
+                    labels.push({ obj: lbl.obj, el: lbl.div, kind: 'star', ref: mesh });
+                }
+
+                scene.add(mesh);
+                clickable.push(mesh);
+                starObjects.push(mesh);
+
+                if (!constellationGroups[star.const]) constellationGroups[star.const] = [];
+                constellationGroups[star.const].push(mesh);
+            });
+        }
+
+        // --- 별자리 선 ---
+        const CONSTELLATION_LINES = [
+            ['Dubhe', 'Merak'], ['Merak', 'Phecda'], ['Phecda', 'Megrez'],
+            ['Megrez', 'Alioth'], ['Alioth', 'Mizar'], ['Mizar', 'Alkaid'],
+            ['Betelgeuse', 'Bellatrix'], ['Bellatrix', 'Mintaka'], ['Mintaka', 'Alnilam'],
+            ['Alnilam', 'Alnitak'], ['Alnitak', 'Saiph'], ['Saiph', 'Rigel'],
+            ['Rigel', 'Alnitak'], ['Betelgeuse', 'Alnitak'], ['Betelgeuse', 'Meissa'],
+            ['Castor', 'Pollux'], ['Pollux', 'Alhena'],
+            ['Sirius', 'Mirzam'], ['Sirius', 'Adhara'], ['Adhara', 'Wezen'],
+            ['Acrux', 'Mimosa'], ['Acrux', 'Gacrux'], ['Mimosa', 'Gacrux'],
+            ['Antares', 'Shaula'], ['Shaula', 'Sargas'],
+            ['Vega', 'Altair'], ['Altair', 'Deneb'], ['Deneb', 'Vega'],
+            ['Aldebaran', 'Elnath'], ['Capella', 'Menkalinan'],
+            ['Caph', 'Schedar'], ['Schedar', 'Ruchbah'], ['Ruchbah', 'Segin']
+        ];
+
+        const constellation = { line: null, pairs: [], geo: null };
+
+        function buildConstellationLines() {
+            const posArr = new Float32Array(CONSTELLATION_LINES.length * 6);
+            constellation.pairs = [];
+
+            CONSTELLATION_LINES.forEach((pair, i) => {
+                const a = STARS_DATA.find(s => s.name === pair[0]);
+                const b = STARS_DATA.find(s => s.name === pair[1]);
+                if (!a || !b) return;
+                constellation.pairs.push({ a, b, i });
+            });
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            const line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
+                color: 0x5c93d8,
+                transparent: true,
+                opacity: 0.34,
+                depthWrite: false
+            }));
+            line.frustumCulled = false;
+            scene.add(line);
+            constellation.line = line;
+            constellation.geo = geo;
+        }
+
+        // --- 행성 / 태양 / 달 ---
+        function addPlanetMesh({ name, radius, material, color, type, data, labelText, labelColor, glowColor, glowOpacity }) {
+            const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 28), material);
+            mesh.userData = { type, name, data, baseRadius: radius, baseColor: color };
+
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: GLOW_TEX,
+                color: glowColor || color,
+                transparent: true,
+                opacity: glowOpacity === undefined ? 0.45 : glowOpacity,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            }));
+            glow.scale.setScalar(radius * 7);
+            glow.userData.isGlow = true;
+            mesh.add(glow);
+
+            const lbl = addLabel(mesh, labelText, 'planet-label', tangentUp(mesh.position, radius * 4 + 110));
+            labels.push({ obj: lbl.obj, el: lbl.div, kind: 'planet', ref: mesh });
+
+            scene.add(mesh);
+            clickable.push(mesh);
+            planetObjects.push(mesh);
+            return mesh;
+        }
+
+        const moonInfo = { mesh: null, phase: 0 };
+
+        function buildPlanets() {
+            // 태양
+            addPlanetMesh({
+                name: 'Sun', radius: 100, type: 'planet',
+                material: new THREE.MeshBasicMaterial({ map: createSunTexture(), color: 0xfff6d8 }),
+                color: 0xffe6a0, labelText: '☀️ 태양', glowColor: 0xffbb55, glowOpacity: 0.5
+            });
+
+            PLANETS_DATA.forEach((planet) => {
+                let radius = 34;
+                let material;
+                if (planet.name === 'Jupiter') {
+                    radius = 66;
+                    material = new THREE.MeshBasicMaterial({ map: createJupiterTexture() });
+                } else if (planet.name === 'Saturn') {
+                    radius = 54;
+                    material = new THREE.MeshBasicMaterial({ color: 0xf4d47c });
+                } else {
+                    material = new THREE.MeshBasicMaterial({ color: planet.color });
+                }
+
+                const emoji = planet.name === 'Mercury' ? '☿' : planet.name === 'Venus' ? '♀' :
+                    planet.name === 'Mars' ? '♂' : planet.name === 'Jupiter' ? '♃' : '♄';
+
+                const mesh = addPlanetMesh({
+                    name: planet.name, radius, material, type: 'planet', data: planet,
+                    color: planet.color, labelText: emoji + ' ' + planet.name, glowOpacity: 0.34
+                });
+
+                if (planet.name === 'Saturn') {
+                    const ring = new THREE.Mesh(
+                        new THREE.RingGeometry(radius * 1.35, radius * 2.15, 64),
+                        new THREE.MeshBasicMaterial({
+                            color: 0xd9c08a, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false
+                        })
+                    );
+                    ring.rotation.x = Math.PI / 2.35;
+                    ring.userData.isGlow = true;
+                    mesh.add(ring);
+                }
+            });
+
+            // 달
+            const jd = getCurrentJulianDate();
+            const phase = getMoonPhase(jd);
+            const moonRadius = 88;
+            const moon = addPlanetMesh({
+                name: 'Moon', radius: moonRadius, type: 'moon',
+                material: new THREE.MeshBasicMaterial({ map: createMoonTexture(phase) }),
+                color: 0xffffff, labelText: '🌙 달', glowColor: 0xffffd8, glowOpacity: 0.3
+            });
+            moonInfo.mesh = moon;
+            moonInfo.phase = phase;
+        }
+
+        function getMoonPhase(jd) {
+            const T = (jd - 2451545.0) / 36525.0;
+            let D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
+            const M = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
+            const MRad = M * D2R;
+            const Ms = 357.5291092 + 35999.0502909 * T;
+            const MsRad = Ms * D2R;
+            D = D + 6.29 * Math.sin(MRad)
+                - 1.27 * Math.sin(2 * D * D2R - MRad)
+                + 0.66 * Math.sin(2 * D * D2R)
+                + 0.21 * Math.sin(2 * MRad)
+                - 0.19 * Math.sin(MsRad)
+                - 0.11 * Math.sin(2 * M * D2R);
+            D = D % 360;
+            if (D < 0) D += 360;
+            return D / 360;
+        }
+
+        function getMoonPosition(jd) {
+            const T = (jd - 2451545.0) / 36525.0;
+            let L0 = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T;
+            L0 = ((L0 % 360) + 360) % 360;
+            let M = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
+            M = ((M % 360) + 360) % 360;
+            const MRad = M * D2R;
+            let F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T * T;
+            F = ((F % 360) + 360) % 360;
+            const FRad = F * D2R;
+            let Ms = 357.5291092 + 35999.0502909 * T - 0.0001536 * T * T;
+            Ms = ((Ms % 360) + 360) % 360;
+            const MsRad = Ms * D2R;
+            let D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
+            D = ((D % 360) + 360) % 360;
+            const DRad = D * D2R;
+
+            const dL = 6.288774 * Math.sin(MRad)
+                + 1.274027 * Math.sin(2 * DRad - MRad)
+                + 0.658314 * Math.sin(2 * DRad)
+                + 0.213618 * Math.sin(2 * MRad)
+                - 0.185116 * Math.sin(MsRad)
+                - 0.114332 * Math.sin(2 * FRad);
+
+            const dB = 5.128122 * Math.sin(FRad)
+                + 0.280602 * Math.sin(MRad + FRad)
+                + 0.277693 * Math.sin(MRad - FRad)
+                + 0.173237 * Math.sin(2 * DRad - FRad);
+
+            const lambda = (L0 + dL) * D2R;
+            const beta = dB * D2R;
+            const eps = (23.439291 - 0.0130042 * T) * D2R;
+
+            const sinDec = Math.sin(beta) * Math.cos(eps) + Math.cos(beta) * Math.sin(eps) * Math.sin(lambda);
+            const dec = Math.asin(clamp(sinDec, -1, 1)) * R2D;
+            const y = Math.sin(lambda) * Math.cos(eps) - Math.tan(beta) * Math.sin(eps);
+            const x = Math.cos(lambda);
+            let ra = Math.atan2(y, x) * R2D;
+            if (ra < 0) ra += 360;
+            return { ra: ra / 15, dec };
+        }
+
+        // --- 은하 (실사 이미지) ---
+        function buildGalaxies(textures) {
+            GALAXIES_DATA.forEach((galaxy) => {
+                const meta = GALAXY_META[galaxy.name] || {};
+                const tex = textures[galaxy.name] || proceduralGalaxyTexture(
+                    galaxy.name.includes('Magellanic') ? 'irregular' : 'spiral'
+                );
+
+                const width = galaxy.size * 235 * (meta.scale || 1);
+                const height = width / (meta.aspect || 1.6);
+
+                const group = new THREE.Group();
+                group.userData = {
+                    type: 'galaxy',
+                    data: galaxy,
+                    name: galaxy.name,
+                    baseScale: [width, height]
+                };
+
+                const mat = new THREE.SpriteMaterial({
+                    map: tex,
+                    transparent: true,
+                    opacity: 0.96,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                    rotation: meta.tilt || 0
+                });
+                const sprite = new THREE.Sprite(mat);
+                sprite.scale.set(width, height, 1);
+                group.add(sprite);
+
+                // 부드러운 헤일로 (Sprite 를 부모로 두면 스케일이 곱해지므로 그룹에 따로 담는다)
+                const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: GLOW_TEX,
+                    color: meta.tint || 0xdfe8ff,
+                    transparent: true,
+                    opacity: 0.16,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                halo.scale.set(width * 1.55, height * 1.85, 1);
+                halo.userData.isGlow = true;
+                group.add(halo);
+
+                const lbl = addLabel(group, galaxy.name, 'galaxy-label', new THREE.Vector3(0, height * 0.58, 0));
+                labels.push({ obj: lbl.obj, el: lbl.div, kind: 'galaxy', ref: group });
+
+                scene.add(group);
+                clickable.push(group);
+                galaxyObjects.push(group);
+            });
+        }
+
+        // --- 방위 / 지평선 ---
+        let gridHelper = null;
+        function buildCompass() {
+            const dirs = [
+                { name: 'N', az: 0, color: 0xff7b93 },
+                { name: 'E', az: 90, color: 0xffc07b },
+                { name: 'S', az: 180, color: 0x7bb6ff },
+                { name: 'W', az: 270, color: 0xc08bff }
+            ];
+            dirs.forEach((d) => {
+                const pos = azAltToVector3(d.az, 1.5, STAR_SCALE * 0.82);
+                const div = document.createElement('div');
+                div.className = 'dir-label';
+                div.textContent = d.name;
+                div.style.color = '#' + d.color.toString(16).padStart(6, '0');
+                const obj = new CSS2DObject(div);
+                obj.position.copy(pos);
+                scene.add(obj);
+            });
+
+            // 지평선 링
+            const pts = [];
+            for (let i = 0; i <= 180; i++) {
+                const p = azAltToVector3(i * 2, 0, STAR_SCALE * 0.82);
+                pts.push(p);
+            }
+            const geo = new THREE.BufferGeometry().setFromPoints(pts);
+            const ring = new THREE.Line(geo, new THREE.LineBasicMaterial({
+                color: 0x2b4a72, transparent: true, opacity: 0.5, depthWrite: false
+            }));
+            scene.add(ring);
+
+            const grid = new THREE.PolarGridHelper(STAR_SCALE * 0.82, 12, 6, 64, 0x1b2f4a, 0x101d2f);
+            grid.material.transparent = true;
+            grid.material.opacity = 0.5;
+            scene.add(grid);
+            gridHelper = grid;
+        }
+
+        // =========================================================================
+        //  7. 하늘 다시 계산
+        // =========================================================================
+        function rebuildSky() {
+            state.jd = getCurrentJulianDate();
+            state.lst = getLocalSiderealTime(state.lon, state.jd);
+
+            const place = (obj, ra, dec, radius) => {
+                const { azimuth, altitude } = raDecToAzAlt(ra, dec, state.lat, state.lst);
+                obj.position.copy(azAltToVector3(azimuth, altitude, radius));
+            };
+
+            starObjects.forEach((m) => place(m, m.userData.data.ra, m.userData.data.dec, STAR_SCALE));
+
+            const sunData = { ra: 18.0, dec: -23.4 };
+            planetObjects.forEach((m) => {
+                if (m.userData.name === 'Sun') {
+                    place(m, sunData.ra, sunData.dec, STAR_SCALE);
+                } else if (m.userData.type === 'moon') {
+                    const mp = getMoonPosition(state.jd);
+                    place(m, mp.ra, mp.dec, STAR_SCALE);
+                } else {
+                    const p = m.userData.data;
+                    place(m, p.ra, p.dec, STAR_SCALE);
+                }
+            });
+
+            galaxyObjects.forEach((s) => {
+                place(s, s.userData.data.ra, s.userData.data.dec, STAR_SCALE * 0.88);
+            });
+
+            // 별자리 선
+            const arr = constellation.geo.getAttribute('position').array;
+            let k = 0;
+            constellation.pairs.forEach(({ a, b }) => {
+                const pa = raDecToAzAlt(a.ra, a.dec, state.lat, state.lst);
+                const pb = raDecToAzAlt(b.ra, b.dec, state.lat, state.lst);
+                const va = azAltToVector3(pa.azimuth, pa.altitude, STAR_SCALE);
+                const vb = azAltToVector3(pb.azimuth, pb.altitude, STAR_SCALE);
+                arr[k++] = va.x; arr[k++] = va.y; arr[k++] = va.z;
+                arr[k++] = vb.x; arr[k++] = vb.y; arr[k++] = vb.z;
+            });
+            constellation.geo.getAttribute('position').needsUpdate = true;
+
+            updateMilkyWay();
+        }
+
+        // =========================================================================
+        //  8. 카메라 · 제스처
+        // =========================================================================
+        const _target = new THREE.Vector3();
+
+        // 처음 시점: 지금 하늘에서 은하수가 가장 잘 보이는 방향으로 맞춘다
+        function initialViewToMilkyWay() {
+            const center = galToEq(0, 0);
+            let p = raDecToAzAlt(center.ra, center.dec, state.lat, state.lst);
+            if (p.altitude < 12) {
+                const anti = galToEq(180, 0);
+                p = raDecToAzAlt(anti.ra, anti.dec, state.lat, state.lst);
+            }
+            state.yaw = p.azimuth;
+            state.pitch = clamp(p.altitude, 10, 55);
+        }
+
+        function applyCameraOrientation() {
+            if (state.ar) {
+                applyArQuaternion();
+            } else {
+                _target.copy(azAltToVector3(state.yaw, state.pitch, 1000));
+                camera.up.set(0, 1, 0);
+                camera.lookAt(_target);
+            }
+        }
+
+        function applyFov() {
+            camera.fov = state.fov;
+            camera.updateProjectionMatrix();
+            updatePointScale();
+        }
+
+        function updatePointScale() {
+            const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+            pointUniforms.uProj.value = size.y / (2 * Math.tan(camera.fov * D2R / 2));
+        }
+
+        const pointers = new Map();
+        let dragMoved = 0, downTime = 0, vx = 0, vy = 0, dragging = false;
+        let pinchStartDist = 0, pinchStartFov = 0;
+
+        function pointerDist() {
+            const pts = [...pointers.values()];
+            if (pts.length < 2) return 0;
+            return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            canvas.setPointerCapture?.(e.pointerId);
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pointers.size === 1) {
+                dragging = true;
+                dragMoved = 0;
+                downTime = performance.now();
+                vx = vy = 0;
+            } else if (pointers.size === 2) {
+                dragging = false;
+                pinchStartDist = pointerDist();
+                pinchStartFov = state.fov;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const p = pointers.get(e.pointerId);
+            if (!p) return;
+            const dx = e.clientX - p.x;
+            const dy = e.clientY - p.y;
+            p.x = e.clientX;
+            p.y = e.clientY;
+
+            if (pointers.size === 1 && dragging) {
+                dragMoved += Math.abs(dx) + Math.abs(dy);
+                const k = (state.ar ? 0.20 : 0.15) * (state.fov / 60);
+                if (state.ar) {
+                    state.arYawOffset -= dx * k * 0.6;
+                } else {
+                    state.yaw -= dx * k;
+                    state.pitch = clamp(state.pitch + dy * k, -84, 86);
+                    vx = -dx * k;
+                    vy = dy * k;
+                }
+            } else if (pointers.size === 2 && pinchStartDist > 12) {
+                const d = pointerDist();
+                if (d > 12) {
+                    state.fov = clamp(pinchStartFov * (pinchStartDist / d), 18, 100);
+                    applyFov();
+                }
+            }
+        }, { passive: true });
+
+        function endPointer(e) {
+            const wasSingle = pointers.size === 1;
+            const fast = performance.now() - downTime < 420;
+            pointers.delete(e.pointerId);
+            if (pointers.size === 0) dragging = false;
+            if (wasSingle && dragMoved < 12 && fast) {
+                handleTap(e.clientX, e.clientY);
+            }
+        }
+        canvas.addEventListener('pointerup', endPointer, { passive: true });
+        canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); dragging = false; }, { passive: true });
+
+        // 두 손가락 확대가 브라우저 기본 동작으로 새지 않게
+        canvas.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+        document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+        // ---- 탭 선택 ----
+        const raycaster = new THREE.Raycaster();
+        const ndc = new THREE.Vector2();
+
+        function handleTap(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(ndc, camera);
+            const hits = raycaster.intersectObjects(clickable, true);
+            if (!hits.length) {
+                clearSelection();
+                return;
+            }
+            let obj = hits[0].object;
+            while (obj && !obj.userData.type && obj.parent) obj = obj.parent;
+            if (!obj || !obj.userData.type) return;
+            selectObject(obj);
+        }
+
+        function clearSelection(keepSheet) {
+            selectedList.forEach((m) => {
+                if (m.userData.type === 'star') {
+                    m.material.color.setHex(m.userData.baseColor);
+                    m.scale.setScalar(1);
+                } else if (m.userData.type === 'galaxy') {
+                    m.scale.setScalar(1);
+                } else {
+                    m.scale.setScalar(1);
+                }
+            });
+            selectedList = [];
+            state.selected = null;
+            document.getElementById('details').classList.remove('show');
+            document.getElementById('details').innerHTML = '';
+            labels.forEach(l => l.el.classList.remove('sel'));
+            if (!keepSheet) closeSheet();
+        }
+
+        let selectedList = [];
+
+        function selectObject(obj) {
+            clearSelection(true);
+            state.selected = obj;
+            const details = document.getElementById('details');
+            let html = '';
+
+            if (obj.userData.type === 'star') {
+                const s = obj.userData.data;
+                // 같은 별자리 강조
+                (constellationGroups[s.const] || []).forEach((m) => {
+                    m.material.color.setHex(0xffe066);
+                    m.scale.setScalar(1.55);
+                    selectedList.push(m);
+                });
+                labels.forEach(l => { if (l.kind === 'star' && l.ref.userData.data.const === s.const) l.el.classList.add('sel'); });
+
+                html = `
+                    <div class="card">
+                        <div class="card-head">
+                            <span class="kind">별</span>
+                            <span class="name">${s.name}</span>
+                            <button class="x" data-close>✕</button>
+                        </div>
+                        <p class="desc">${s.desc || ''}</p>
+                        <div class="kv">
+                            <div><span>별자리</span><b>${s.const}</b></div>
+                            <div><span>겉보기 등급</span><b>${s.mag.toFixed(2)}</b></div>
+                            <div><span>거리</span><b>${s.distance} 광년</b></div>
+                            <div><span>분광형</span><b>${s.spectral}</b></div>
+                            <div><span>광도</span><b>${Number(s.lum).toLocaleString()} L☉</b></div>
+                            <div><span>반지름</span><b>${s.radius} R☉</b></div>
+                            <div><span>표면 온도</span><b>${Number(s.temp).toLocaleString()} K</b></div>
+                            <div><span>적경/적위</span><b>${s.ra.toFixed(2)}h / ${s.dec.toFixed(1)}°</b></div>
+                        </div>
+                    </div>`;
+            } else if (obj.userData.type === 'planet' || obj.userData.type === 'moon') {
+                const name = obj.userData.name;
+                const data = obj.userData.data;
+                let desc = '';
+                const typeName = obj.userData.type === 'moon' ? '위성' : (name === 'Sun' ? '항성' : '행성');
+                if (obj.userData.type === 'moon') {
+                    const names = ['삭', '초승달', '상현달', '차오르는 달', '보름달', '기우는 달', '하현달', '그믐달'];
+                    const idx = Math.floor(moonInfo.phase * 8) % 8;
+                    desc = '지구의 유일한 자연 위성입니다. 오늘은 ' + names[idx] + ' 모양입니다.';
+                } else if (name === 'Sun') {
+                    desc = '태양계의 중심 별. 지금 이 시각 하늘에서의 위치를 보여줍니다.';
+                } else {
+                    desc = data?.desc || '';
+                }
+                obj.scale.setScalar(1.6);
+                selectedList.push(obj);
+
+                html = `
+                    <div class="card">
+                        <div class="card-head">
+                            <span class="kind">${typeName}</span>
+                            <span class="name">${name === 'Sun' ? '태양' : name === 'Moon' ? '달' : name}</span>
+                            <button class="x" data-close>✕</button>
+                        </div>
+                        <p class="desc">${desc}</p>
+                        <div class="kv">
+                            <div><span>종류</span><b>${typeName}</b></div>
+                            <div><span>적경/적위</span><b>${(data?.ra ?? 0).toFixed(2)}h / ${(data?.dec ?? 0).toFixed(1)}°</b></div>
+                        </div>
+                    </div>`;
+            } else if (obj.userData.type === 'galaxy') {
+                const g = obj.userData.data;
+                obj.scale.setScalar(1.28);
+                selectedList.push(obj);
+                html = `
+                    <div class="card">
+                        <div class="card-head">
+                            <span class="kind">은하</span>
+                            <span class="name">${g.name}</span>
+                            <button class="x" data-close>✕</button>
+                        </div>
+                        <p class="desc">${g.desc || ''}</p>
+                        <div class="kv">
+                            <div><span>겉보기 등급</span><b>${g.mag}</b></div>
+                            <div><span>적경/적위</span><b>${g.ra.toFixed(2)}h / ${g.dec.toFixed(1)}°</b></div>
+                        </div>
+                    </div>`;
+            }
+
+            details.innerHTML = html;
+            details.classList.add('show');
+            details.querySelectorAll('[data-close]').forEach(btn => {
+                btn.addEventListener('click', () => clearSelection(false));
+            });
+            openSheet();
+            details.scrollIntoView({ block: 'nearest' });
+        }
+
+        // =========================================================================
+        //  9. 자이로스코프 AR
+        // =========================================================================
+        const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // -90° about X
+        const q0 = new THREE.Quaternion();
+        const euler = new THREE.Euler();
+        const ZEE = new THREE.Vector3(0, 0, 1);
+        const YUP = new THREE.Vector3(0, 1, 0);
+        const qCal = new THREE.Quaternion();
+        const qDev = new THREE.Quaternion();
+
+        const orient = { beta: 90, gamma: 0, heading: 0, ready: false };
+
+        function onDeviceOrientation(e) {
+            if (e.beta === null && e.gamma === null) return;
+            let heading = null;
+            if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) {
+                heading = e.webkitCompassHeading;
+            } else if (typeof e.alpha === 'number') {
+                heading = (360 - e.alpha) % 360; // alpha: 북쪽 기준 반시계
+            }
+            if (heading !== null) orient.heading = heading;
+            orient.beta = (typeof e.beta === 'number') ? e.beta : 90;
+            orient.gamma = (typeof e.gamma === 'number') ? e.gamma : 0;
+            orient.ready = true;
+            if (arCheckTimer) { clearTimeout(arCheckTimer); arCheckTimer = null; }
+        }
+
+        function applyArQuaternion() {
+            if (!orient.ready) return;
+            const alpha = D2R * ((360 - orient.heading) % 360);
+            const beta = D2R * orient.beta;
+            const gamma = D2R * orient.gamma;
+            const screenAngle = (screen.orientation && typeof screen.orientation.angle === 'number')
+                ? screen.orientation.angle
+                : (window.orientation || 0);
+
+            euler.set(beta, alpha, -gamma, 'YXZ');
+            qDev.setFromEuler(euler);
+            qDev.multiply(q1);
+            qDev.multiply(q0.setFromAxisAngle(ZEE, -screenAngle * D2R));
+
+            qCal.setFromAxisAngle(YUP, D2R * state.arYawOffset);
+            camera.quaternion.copy(qCal).multiply(qDev);
+            camera.up.set(0, 1, 0);
+        }
+
+        let arCheckTimer = null;
+
+        async function enableAr() {
+            if (state.ar) { disableAr(); return; }
+
+            let permission = 'granted';
+            if (typeof DeviceOrientationEvent !== 'undefined' &&
+                typeof DeviceOrientationEvent.requestPermission === 'function') {
+                try {
+                    permission = await DeviceOrientationEvent.requestPermission();
+                } catch (err) {
+                    // 아이폰이 아닌 브라우저는 권한 프롬프트 없이 이벤트가 오기도 한다.
+                    permission = 'unknown';
+                }
+            }
+
+            // 권한 응답이 애매해도 실제 센서 값이 들어오는지로 최종 판단한다.
+            window.addEventListener('deviceorientation', onDeviceOrientation, true);
+            window.addEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+
+            state.ar = true;
+            state.arYawOffset = 0;
+            camera.position.set(0, 0, 0);
+            document.getElementById('btnAr').classList.add('on');
+            document.getElementById('gAr').classList.add('on');
+            document.getElementById('arReadout').classList.add('show');
+
+            const hint = document.getElementById('arHint');
+            hint.classList.add('show');
+            setTimeout(() => hint.classList.remove('show'), 4200);
+
+            closeSheet();
+
+            // 2.2초 안에 센서 값이 안 들어오면 AR을 스스로 끈다
+            clearTimeout(arCheckTimer);
+            arCheckTimer = setTimeout(() => {
+                if (state.ar && !orient.ready) {
+                    disableAr();
+                    toast(permission === 'denied'
+                        ? '동작 센서 권한이 막혀 있어요. 아이폰은 설정 > Safari > 동작 및 방향 접근을 허용해 주세요.'
+                        : '이 기기에서는 동작 센서를 읽지 못해 AR 모드를 끌 수밖에 없었어요.');
+                }
+            }, 2200);
+        }
+
+        function disableAr() {
+            state.ar = false;
+            window.removeEventListener('deviceorientation', onDeviceOrientation, true);
+            window.removeEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+            document.getElementById('btnAr').classList.remove('on');
+            document.getElementById('gAr').classList.remove('on');
+            document.getElementById('arReadout').classList.remove('show');
+            applyCameraOrientation();
+        }
+
+        // =========================================================================
+        //  10. UI
+        // =========================================================================
+        const sheet = document.getElementById('sheet');
+        const detailsEl = document.getElementById('details');
+
+        function openSheet() { sheet.classList.add('open'); }
+        function closeSheet() { sheet.classList.remove('open'); }
+        function toggleSheet() { sheet.classList.toggle('open'); }
+
+        document.getElementById('handle').addEventListener('click', toggleSheet);
+        document.getElementById('btnMenu').addEventListener('click', () => { openSheet(); });
+        document.getElementById('btnAr').addEventListener('click', enableAr);
+        document.getElementById('gAr').addEventListener('click', enableAr);
+
+        document.getElementById('gHome').addEventListener('click', () => {
+            initialViewToMilkyWay();
+            state.fov = 62;
+            applyFov();
+            applyCameraOrientation();
+            vx = vy = 0;
+        });
+
+        document.getElementById('gZoomIn').addEventListener('click', () => {
+            state.fov = clamp(state.fov - 8, 18, 100);
+            applyFov();
+        });
+
+        document.getElementById('gZoomOut').addEventListener('click', () => {
+            state.fov = clamp(state.fov + 8, 18, 100);
+            applyFov();
+        });
+
+        const rotateBtn = document.getElementById('gRotate');
+        rotateBtn.addEventListener('click', () => {
+            state.autoRotate = !state.autoRotate;
+            rotateBtn.classList.toggle('on', state.autoRotate);
+            rotateBtn.innerHTML = state.autoRotate
+                ? '<span class="ic">⏸</span>정지'
+                : '<span class="ic">🔄</span>자전';
+        });
+
+        // 위치 설정
+        function setPlace(key) {
+            const p = PLACES[key];
+            if (!p) return;
+            state.lat = p.lat;
+            state.lon = p.lon;
+            state.placeName = p.name;
+            state.gps = false;
+            markPlaceChips(key);
+            rebuildSky();
+            updateInfo();
+            toast(p.name + ' 기준으로 하늘을 다시 계산했어요.');
+        }
+
+        function markPlaceChips(key) {
+            document.querySelectorAll('[data-place]').forEach(b => {
+                b.classList.toggle('active', b.dataset.place === key);
+            });
+            document.getElementById('chipGps').classList.toggle('active', key === 'gps');
+        }
+
+        document.querySelectorAll('[data-place]').forEach(btn => {
+            btn.addEventListener('click', () => setPlace(btn.dataset.place));
+        });
+
+        function useGps(silent) {
+            if (!navigator.geolocation) {
+                if (!silent) toast('이 브라우저에서는 위치를 가져올 수 없습니다.');
+                return;
+            }
+            if (!silent) toast('현재 위치를 확인하는 중…');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    state.lat = pos.coords.latitude;
+                    state.lon = pos.coords.longitude;
+                    state.placeName = '현재 위치';
+                    state.gps = true;
+                    markPlaceChips('gps');
+                    rebuildSky();
+                    updateInfo();
+                    if (!silent) toast('현재 위치로 맞췄어요. (' + state.lat.toFixed(3) + ', ' + state.lon.toFixed(3) + ')');
+                },
+                (err) => {
+                    if (!silent) {
+                        toast(err && err.code === 1
+                            ? '위치 권한이 꺼져 있어 서울 기준으로 보여드려요.'
+                            : '위치를 받지 못해 서울 기준으로 보여드려요.');
+                    }
+                },
+                { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 }
+            );
+        }
+
+        document.getElementById('chipGps').addEventListener('click', () => useGps(false));
+        document.getElementById('gGps').addEventListener('click', () => useGps(false));
+
+        // 토스트
+        let toastTimer = null;
+        function toast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+        }
+
+        // 정보 갱신
+        const locLabel = document.getElementById('locLabel');
+        const locText = document.getElementById('locText');
+        const coordText = document.getElementById('coordText');
+        const timeText = document.getElementById('timeText');
+        const dateText = document.getElementById('dateText');
+        const sumTime = document.getElementById('sumTime');
+        const sumPlace = document.getElementById('sumPlace');
+
+        function fmtCoord() {
+            const ns = state.lat >= 0 ? 'N' : 'S';
+            const ew = state.lon >= 0 ? 'E' : 'W';
+            return Math.abs(state.lat).toFixed(2) + '°' + ns + ' ' + Math.abs(state.lon).toFixed(2) + '°' + ew;
+        }
+
+        function updateInfo() {
+            const now = new Date();
+            const hhmm = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+            locLabel.textContent = state.placeName + ' · ' + fmtCoord();
+            locText.textContent = state.placeName;
+            coordText.textContent = state.lat.toFixed(3) + ', ' + state.lon.toFixed(3);
+            timeText.textContent = now.toLocaleTimeString('ko-KR');
+            dateText.textContent = now.toLocaleDateString('ko-KR', {
+                year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
+            });
+            sumTime.textContent = hhmm;
+            sumPlace.textContent = state.placeName;
+        }
+        setInterval(updateInfo, 1000);
+
+        // =========================================================================
+        //  11. 렌더 루프
+        // =========================================================================
+        const clock = new THREE.Clock();
+        let arReadoutTick = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+
+            if (state.ar) {
+                applyArQuaternion();
+                arReadoutTick += dt;
+                if (arReadoutTick > 0.12) {
+                    arReadoutTick = 0;
+                    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                    let az = Math.atan2(dir.x, -dir.z) * R2D;
+                    if (az < 0) az += 360;
+                    const alt = Math.asin(clamp(dir.y, -1, 1)) * R2D;
+                    document.getElementById('arReadout').textContent =
+                        '방위 ' + az.toFixed(0) + '° · 고도 ' + alt.toFixed(0) + '°';
+                }
+            } else {
+                if (state.autoRotate && pointers.size === 0) state.yaw += 4.5 * dt;
+                if (pointers.size === 0 && (Math.abs(vx) > 0.001 || Math.abs(vy) > 0.001)) {
+                    state.yaw += vx;
+                    state.pitch = clamp(state.pitch + vy, -84, 86);
+                    vx *= 0.90;
+                    vy *= 0.90;
+                }
+                applyCameraOrientation();
+            }
+
+            // 선택된 천체 부드러운 맥동
+            if (selectedList.length) {
+                const p = 1 + Math.sin(performance.now() * 0.004) * 0.05;
+                selectedList.forEach((m) => {
+                    if (m.userData.type === 'star') m.scale.setScalar(1.5 * p);
+                });
+            }
+
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        // =========================================================================
+        //  12. 리사이즈
+        // =========================================================================
+        function onResize() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+            labelRenderer.setSize(w, h);
+            applyCameraOrientation();
+            updatePointScale();
+        }
+        window.addEventListener('resize', onResize);
+        window.addEventListener('orientationchange', () => setTimeout(onResize, 320));
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+
+        // =========================================================================
+        //  13. 부팅
+        // =========================================================================
+        const loadStatus = document.getElementById('loadStatus');
+        const pbarFill = document.getElementById('pbarFill');
+        const loadingEl = document.getElementById('loading');
+
+        function progress(pct, text) {
+            pbarFill.style.width = pct + '%';
+            if (text) loadStatus.textContent = text;
+        }
+
+        async function boot() {
+            try {
+                progress(12, '별자리 데이터를 준비하는 중…');
+                buildBackgroundStars();
+                buildMilkyWay();
+                buildStars();
+                buildConstellationLines();
+                buildPlanets();
+                buildCompass();
+                progress(45, '하늘을 계산하는 중…');
+                rebuildSky();
+                initialViewToMilkyWay();
+                applyFov();
+                applyCameraOrientation();
+
+                progress(62, '은하 이미지를 불러오는 중…');
+                const names = Object.keys(GALAXY_META);
+                const loaded = {};
+                await Promise.all(names.map(async (name) => {
+                    const tex = await loadGalaxyTexture(GALAXY_META[name]);
+                    if (tex) loaded[name] = tex;
+                    else errors.push('texture-missing: ' + name);
+                }));
+                buildGalaxies(loaded);
+
+                progress(88, '마무리 중…');
+                rebuildSky();
+                updateInfo();
+
+                progress(100, '준비 완료');
+                await new Promise(r => setTimeout(r, 260));
+                loadingEl.classList.add('hide');
+                setTimeout(() => { loadingEl.style.display = 'none'; }, 700);
+
+                // 처음 한 번만 조작 안내
+                setTimeout(() => {
+                    if (!sheet.classList.contains('open')) {
+                        toast('한 손가락으로 돌리고, 두 손가락으로 확대해 보세요.');
+                    }
+                }, 1400);
+
+                // 위치 자동 반영 (거부하면 서울 유지)
+                setTimeout(() => useGps(true), 500);
+
+                window.__starmap.ready = true;
+            } catch (err) {
+                errors.push('boot: ' + String(err));
+                loadStatus.textContent = '불러오는 중 문제가 생겼습니다: ' + err;
+            }
+        }
+
+        // 진단용 핸들 (앱 동작에는 영향 없음)
+        window.__starmap = {
+            ready: false,
+            state,
+            errors,
+            counts: () => ({
+                stars: starObjects.length,
+                planets: planetObjects.length,
+                galaxies: galaxyObjects.length,
+                milkyWay: milkyWay.sparkCount,
+                labels: labels.length
+            }),
+            setView: (yaw, pitch, fov) => {
+                if (state.ar) disableAr();
+                state.yaw = yaw; state.pitch = pitch;
+                if (fov) { state.fov = fov; applyFov(); }
+                applyCameraOrientation();
+            },
+            lookAtName: (name) => {
+                const m = clickable.find(o => (o.userData.data && o.userData.data.name === name) || o.userData.name === name);
+                if (!m) return null;
+                const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).normalize();
+                const alt = Math.asin(clamp(p.y, -1, 1)) * R2D;
+                let az = Math.atan2(p.x, -p.z) * R2D;
+                if (az < 0) az += 360;
+                window.__starmap.setView(az, alt, 45);
+                return { az, alt };
+            },
+            selectByName: (name) => {
+                const m = clickable.find(o => (o.userData.data && o.userData.data.name === name) || o.userData.name === name);
+                if (m) selectObject(m);
+                return !!m;
+            },
+            cameraDir: () => {
+                const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                let az = Math.atan2(d.x, -d.z) * R2D;
+                if (az < 0) az += 360;
+                return { az, alt: Math.asin(clamp(d.y, -1, 1)) * R2D };
+            },
+            openSheet, closeSheet
+        };
+
+        boot();
+        animate();
+
+        // 홈 화면 앱(PWA) 서비스 워커 — https/localhost 에서만 등록
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+            });
+        }
+    </script>
+</body>
+
+</html>
