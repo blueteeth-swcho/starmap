@@ -1268,6 +1268,16 @@
             const img = ctx.createImageData(W, H);
             const data = img.data;
 
+            // 고정된 먼지 구름 위치 (은하좌표 l, b)
+            const DUST = [
+                { l: 28, b: -1.5, wl: 9, wb: 3.2, k: 0.55 },
+                { l: 74, b: 1.0, wl: 7, wb: 2.6, k: 0.45 },
+                { l: 132, b: -2.0, wl: 11, wb: 3.0, k: 0.40 },
+                { l: 205, b: 2.2, wl: 8, wb: 2.4, k: 0.35 },
+                { l: 288, b: -1.0, wl: 10, wb: 3.4, k: 0.42 },
+                { l: 336, b: 2.6, wl: 6, wb: 2.2, k: 0.38 }
+            ];
+
             const hash = (x, y) => {
                 const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
                 return n - Math.floor(n);
@@ -1298,7 +1308,16 @@
 
                     const clump = 0.55 + 0.45 * Math.sin(lr * 3 + 0.8) * Math.sin(lr * 7 + 2.1);
                     const grain = fbm(Math.cos(lr) * 3.4 + 11, Math.sin(lr) * 3.4 + b * 0.17, 4);
-                    a *= 0.42 + 0.78 * clamp(clump * 0.75 + grain * 0.95, 0, 1.5);
+                    const fine = fbm(Math.cos(lr) * 9 + 31, Math.sin(lr) * 9 + b * 0.5, 3);
+                    a *= 0.30 + 0.98 * clamp(clump * 0.7 + grain * 0.85 + fine * 0.35, 0, 1.5);
+
+                    // 큰 암흑 성운 (먼지 구름) 몇 군데
+                    for (let d = 0; d < DUST.length; d++) {
+                        const q = DUST[d];
+                        const ddl = Math.abs(((l - q.l + 540) % 360) - 180);
+                        const db = b - (q.b + 1.5 * Math.sin(lr * 2));
+                        a *= 1 - q.k * Math.exp(-(ddl * ddl) / (2 * q.wl * q.wl)) * Math.exp(-(db * db) / (2 * q.wb * q.wb));
+                    }
 
                     const laneB = -2.2 + 2.0 * Math.sin(lr * 2 + 0.7) + 0.8 * Math.sin(lr * 5);
                     const lane = Math.exp(-Math.pow(b - laneB, 2) / (2 * 1.4 * 1.4));
