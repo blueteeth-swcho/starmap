@@ -2402,9 +2402,8 @@
             );
         }
 
-        // GPS 는 사용자가 직접 버튼을 눌렀을 때만 요청합니다.
-        // (iOS 크롬·사파리는 권한이 이미 허용되어 있어도 getCurrentPosition() 마다 확인 창을 띄우는 경우가 있어,
-        //  부팅 시에는 geolocation 을 전혀 건드리지 않고 저장된 위치로 조용히 시작합니다.)
+        // 부팅 직후에도 useGps(true) 로 현재 위치를 한 번 조용히 갱신하고(silent),
+        // 사용자가 버튼을 누르면 toast 안내와 함께 다시 요청합니다.
         document.getElementById('chipGps').addEventListener('click', () => useGps(false));
         document.getElementById('gGps').addEventListener('click', () => useGps(false));
 
@@ -2568,7 +2567,9 @@
                     }
                 }, 1400);
 
-                // 부팅 시 위치 자동 요청 없음 — 저장된 마지막 위치(없으면 서울)로 시작
+                // 저장된 마지막 위치(없으면 서울)로 화면을 먼저 띄운 뒤, 현재 위치로 자동 갱신
+                setTimeout(() => useGps(true), 500);
+
                 window.__starmap.ready = true;
             } catch (err) {
                 errors.push('boot: ' + String(err));
