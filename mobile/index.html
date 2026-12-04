@@ -2167,6 +2167,19 @@
         }
 
         // --- 주요 별 ---
+        // 널리 쓰이는 한국어 고유 별칭만 함께 표기한다 (예: Vega → "Vega (직녀성)").
+        // 나머지 별은 영문명 그대로 두어 하늘 화면이 지저분해지지 않게 한다.
+        const STAR_KO_ALIAS = {
+            Vega: '직녀성',
+            Altair: '견우성',
+            Polaris: '북극성'
+        };
+
+        function starDisplayName(name) {
+            const ko = STAR_KO_ALIAS[name];
+            return ko ? `${name} (${ko})` : name;
+        }
+
         function addLabel(parent, text, className, offsetVec) {
             const div = document.createElement('div');
             div.className = className;
@@ -2214,7 +2227,7 @@
                 mesh.add(glow);
 
                 if (star.mag <= 2.1 || star.isBigDipper) {
-                    const lbl = addLabel(mesh, star.name, 'star-label', tangentUp(mesh.position, radius * 3 + 26));
+                    const lbl = addLabel(mesh, starDisplayName(star.name), 'star-label', tangentUp(mesh.position, radius * 3 + 26));
                     labels.push({ obj: lbl.obj, el: lbl.div, kind: 'star', ref: mesh });
                 }
 
@@ -2527,7 +2540,7 @@
             });
             constellations.forEach((c) => c.el.classList.toggle('on', c.key === key));
 
-            const memberNames = stars.map((m) => m.userData.data.name);
+            const memberNames = stars.map((m) => starDisplayName(m.userData.data.name));
             const details = document.getElementById('details');
             details.innerHTML = cardShell('별자리', info.ko, `
                         <p class="desc">${info.desc}</p>
@@ -3395,7 +3408,7 @@
                 });
                 labels.forEach(l => { if (l.kind === 'star' && l.ref.userData.data.const === s.const) l.el.classList.add('sel'); });
 
-                html = cardShell('별', s.name, `
+                html = cardShell('별', starDisplayName(s.name), `
                         <p class="desc">${s.desc || ''}</p>
                         <div class="kv">
                             <div><span>별자리</span><b>${s.const}</b></div>
