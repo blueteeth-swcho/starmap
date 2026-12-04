@@ -3215,39 +3215,109 @@
         const YUP = new THREE.Vector3(0, 1, 0);
         const qCal = new THREE.Quaternion();
         const qDev = new THREE.Quaternion();
+        const qProbe = new THREE.Quaternion();
+        const probeDir = new THREE.Vector3();
 
-        const orient = { beta: 90, gamma: 0, heading: 0, ready: false };
+        // alpha·beta·gamma = W3C 자이로 오일러 각. 천정(β→180°) 부근에서도 연속이다.
+        // compassHeading = iOS webkitCompassHeading. 북쪽 기준이지만 기기를 뒤로 젖혀
+        // 하늘을 올려다보면(β>130° 부근) 기기 기준축이 바뀌며 180° 뒤집힌 값이 들어온다.
+        // 그래서 회전에는 자이로 각만 쓰고, 나침반은 '처음 한 번' 방위를 맞추는 데만 쓴다.
+        const orient = {
+            alpha: 0, beta: 90, gamma: 0,
+            compassHeading: null,
+            source: null,        // 'absolute' | 'relative' — alpha 기준이 섞이지 않게 한 소스만 따른다
+            calibrated: false,   // 나침반 방위 정합이 끝났는지
+            calOffset: 0,        // (°) 자이로 방위 → 나침반 방위 보정값
+            calSin: 0, calCos: 0, calCount: 0,
+            ready: false
+        };
+
+        function screenAngleDeg() {
+            return (screen.orientation && typeof screen.orientation.angle === 'number')
+                ? screen.orientation.angle
+                : (window.orientation || 0);
+        }
+
+        // 기기 자세(자이로 각)만으로 만든 카메라 회전 (나침반 보정 전)
+        function deviceQuaternion(target) {
+            euler.set(D2R * orient.beta, D2R * orient.alpha, -D2R * orient.gamma, 'YXZ');
+            target.setFromEuler(euler);
+            target.multiply(q1);
+            target.multiply(q0.setFromAxisAngle(ZEE, -screenAngleDeg() * D2R));
+            return target;
+        }
+
+        // 그 쿼터니언이 가리키는 시선의 방위각(°)
+        function azimuthOfQuaternion(q) {
+            probeDir.set(0, 0, -1).applyQuaternion(q);
+            let az = Math.atan2(probeDir.x, -probeDir.z) * R2D;
+            if (az < 0) az += 360;
+            return az;
+        }
+
+        function resetCompassCalibration() {
+            orient.calibrated = (orient.source === 'absolute'); // 절대 alpha 는 이미 북쪽 기준
+            orient.calOffset = 0;
+            orient.calSin = 0; orient.calCos = 0; orient.calCount = 0;
+        }
 
         function onDeviceOrientation(e) {
             if (e.beta === null && e.gamma === null) return;
-            let heading = null;
-            if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) {
-                heading = e.webkitCompassHeading;
-            } else if (typeof e.alpha === 'number') {
-                heading = (360 - e.alpha) % 360; // alpha: 북쪽 기준 반시계
+
+            // deviceorientation(상대 alpha)과 deviceorientationabsolute(절대 alpha)가
+            // 같이 들어오면 기준이 달라 방위가 튄다. 절대 이벤트가 오면 그쪽만 따른다.
+            const isAbsolute = (e.type === 'deviceorientationabsolute') || e.absolute === true;
+            if (isAbsolute) {
+                if (orient.source !== 'absolute') {
+                    orient.source = 'absolute';
+                    resetCompassCalibration(); // 기준이 바뀌었으니 정합 초기화 (절대 alpha → 보정 없음)
+                }
+            } else if (orient.source === 'absolute') {
+                return;
+            } else {
+                orient.source = 'relative';
             }
-            if (heading !== null) orient.heading = heading;
+
+            orient.alpha = (typeof e.alpha === 'number') ? e.alpha : orient.alpha;
             orient.beta = (typeof e.beta === 'number') ? e.beta : 90;
             orient.gamma = (typeof e.gamma === 'number') ? e.gamma : 0;
+            orient.compassHeading = (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading))
+                ? e.webkitCompassHeading
+                : null;
             orient.ready = true;
             if (arCheckTimer) { clearTimeout(arCheckTimer); arCheckTimer = null; }
+
+            updateCompassCalibration(e);
+        }
+
+        // 기기가 수평 근처(안정 범위)일 때 딱 한 번, 자이로 방위와 나침반 방위의 차이를 잡아 둔다.
+        // 한 번 잡은 뒤로는 나침반 값을 다시 읽지 않으므로, 하늘을 올려다봐도(β>120°)
+        // 나침반의 180° 반전이 화면에 전혀 닿지 않는다. 🔄 로 다시 맞출 수는 있다.
+        const CAL_BETA_MIN = 25, CAL_BETA_MAX = 120, CAL_SAMPLES = 6;
+
+        function updateCompassCalibration(e) {
+            if (orient.calibrated) return;
+            if (orient.source === 'absolute') { orient.calibrated = true; return; }
+            if (!(orient.beta >= CAL_BETA_MIN && orient.beta <= CAL_BETA_MAX)) return;
+            if (orient.compassHeading === null) return;
+            if (typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy >= 0 && e.webkitCompassAccuracy > 40) return;
+
+            const azGyro = azimuthOfQuaternion(deviceQuaternion(qProbe));
+            const diff = (azGyro - orient.compassHeading - state.arYawOffset) * D2R;
+            orient.calSin += Math.sin(diff);
+            orient.calCos += Math.cos(diff);
+            orient.calCount++;
+
+            // 첫 표본으로 바로 맞춰 두고(화면이 잠깐 엉뚝한 방위로 시작하지 않게),
+            // 몇 표본 더 모아 다듬은 뒤 값을 고정한다.
+            orient.calOffset = Math.atan2(orient.calSin, orient.calCos) * R2D;
+            if (orient.calCount >= CAL_SAMPLES) orient.calibrated = true;
         }
 
         function applyArQuaternion() {
             if (!orient.ready) return;
-            const alpha = D2R * ((360 - orient.heading) % 360);
-            const beta = D2R * orient.beta;
-            const gamma = D2R * orient.gamma;
-            const screenAngle = (screen.orientation && typeof screen.orientation.angle === 'number')
-                ? screen.orientation.angle
-                : (window.orientation || 0);
-
-            euler.set(beta, alpha, -gamma, 'YXZ');
-            qDev.setFromEuler(euler);
-            qDev.multiply(q1);
-            qDev.multiply(q0.setFromAxisAngle(ZEE, -screenAngle * D2R));
-
-            qCal.setFromAxisAngle(YUP, D2R * state.arYawOffset);
+            deviceQuaternion(qDev);
+            qCal.setFromAxisAngle(YUP, D2R * (orient.calOffset + state.arYawOffset));
             camera.quaternion.copy(qCal).multiply(qDev);
             camera.up.set(0, 1, 0);
         }
@@ -3274,12 +3344,20 @@
 
             state.ar = true;
             state.arYawOffset = 0;
+            orient.ready = false;
+            orient.source = null;
+            resetCompassCalibration(); // AR 을 켤 때마다 방위 정합을 새로 한다
             camera.position.set(0, 0, 0);
             const arBtn = document.getElementById('gAr');
             arBtn.classList.add('on');
             arBtn.setAttribute('aria-pressed', 'true');
             document.getElementById('arReadout').classList.add('show');
             if (headingChip) headingChip.classList.add('hide'); // AR 에서는 방위·고도 읽음표시가 대신함
+            const rotateEl = document.getElementById('gRotate');
+            rotateEl.classList.remove('on');
+            rotateEl.setAttribute('aria-pressed', 'false');
+            rotateEl.setAttribute('aria-label', '방위 다시 맞추기');
+            rotateEl.setAttribute('title', '방위 다시 맞추기');
 
             const hint = document.getElementById('arHint');
             hint.classList.add('show');
@@ -3308,6 +3386,9 @@
             arBtn.setAttribute('aria-pressed', 'false');
             document.getElementById('arReadout').classList.remove('show');
             if (headingChip) headingChip.classList.remove('hide');
+            const rotateEl = document.getElementById('gRotate');
+            rotateEl.setAttribute('aria-label', '자전');
+            rotateEl.setAttribute('title', '자전');
             applyCameraOrientation();
         }
 
@@ -3363,6 +3444,14 @@
 
         const rotateBtn = document.getElementById('gRotate');
         rotateBtn.addEventListener('click', () => {
+            if (state.ar) {
+                // AR 에서는 자전 대신 나침반 방위 다시 맞추기
+                resetCompassCalibration();
+                toast(orient.source === 'absolute'
+                    ? '방위를 다시 맞췄어요.'
+                    : '폰을 세워 수평 근처로 들면 방위를 다시 맞춰요.');
+                return;
+            }
             state.autoRotate = !state.autoRotate;
             rotateBtn.classList.toggle('on', state.autoRotate);
             rotateBtn.setAttribute('aria-pressed', state.autoRotate ? 'true' : 'false');
