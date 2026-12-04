@@ -123,7 +123,7 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 46vw;
+            max-width: 64vw;
         }
 
         #topBar .brandText {
@@ -322,7 +322,8 @@
             position: absolute;
             left: 10px;
             right: 10px;
-            bottom: calc(var(--hud-h, 104px) + var(--sab) + 10px);
+            /* 하단 HUD 높이 + (HUD 하단 여백 8px + 10px) 만큼 띄워 겹치지 않게 */
+            bottom: calc(var(--hud-h, 104px) + var(--sab) + 18px);
             z-index: 28;
             display: none;
             pointer-events: none;
