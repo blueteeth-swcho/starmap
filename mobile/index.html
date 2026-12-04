@@ -822,6 +822,7 @@
             lat: PLACES.seoul.lat,
             lon: PLACES.seoul.lon,
             placeName: '서울',
+            placeKey: 'seoul',
             gps: false,
             jd: 0,
             lst: 0,
@@ -833,6 +834,42 @@
             autoRotate: false,
             selected: null
         };
+
+        // ---------------------------------------------------------------------
+        //  마지막 선택 위치 저장/복원 (앱을 다시 열어도 위치 유지, 권한 팝업 없음)
+        // ---------------------------------------------------------------------
+        const LOCATION_KEY = 'starmap.mobile.location.v1';
+
+        function saveLocation() {
+            try {
+                localStorage.setItem(LOCATION_KEY, JSON.stringify({
+                    lat: state.lat,
+                    lon: state.lon,
+                    placeName: state.placeName,
+                    placeKey: state.placeKey || null
+                }));
+            } catch (e) { /* 사생활 보호 모드 등 저장 불가 환경은 무시 */ }
+        }
+
+        function loadSavedLocation() {
+            try {
+                const raw = localStorage.getItem(LOCATION_KEY);
+                if (!raw) return false;
+                const saved = JSON.parse(raw);
+                const lat = Number(saved && saved.lat);
+                const lon = Number(saved && saved.lon);
+                if (!isFinite(lat) || !isFinite(lon)) return false;
+                if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return false;
+                state.lat = lat;
+                state.lon = lon;
+                state.placeName = (saved.placeName ? String(saved.placeName) : '서울');
+                state.placeKey = (saved.placeKey ? String(saved.placeKey) : null);
+                state.gps = state.placeKey === 'gps';
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
 
         // =========================================================================
         //  1. 천문 계산 (PC 버전과 동일한 식)
@@ -2315,7 +2352,9 @@
             state.lat = p.lat;
             state.lon = p.lon;
             state.placeName = p.name;
+            state.placeKey = key;
             state.gps = false;
+            saveLocation();
             markPlaceChips(key);
             rebuildSky();
             updateInfo();
@@ -2344,7 +2383,9 @@
                     state.lat = pos.coords.latitude;
                     state.lon = pos.coords.longitude;
                     state.placeName = '현재 위치';
+                    state.placeKey = 'gps';
                     state.gps = true;
+                    saveLocation();
                     markPlaceChips('gps');
                     rebuildSky();
                     updateInfo();
@@ -2361,6 +2402,9 @@
             );
         }
 
+        // GPS 는 사용자가 직접 버튼을 눌렀을 때만 요청합니다.
+        // (iOS 크롬·사파리는 권한이 이미 허용되어 있어도 getCurrentPosition() 마다 확인 창을 띄우는 경우가 있어,
+        //  부팅 시에는 geolocation 을 전혀 건드리지 않고 저장된 위치로 조용히 시작합니다.)
         document.getElementById('chipGps').addEventListener('click', () => useGps(false));
         document.getElementById('gGps').addEventListener('click', () => useGps(false));
 
@@ -2481,6 +2525,10 @@
 
         async function boot() {
             try {
+                // 저장된 마지막 위치 복원 (값이 없으면 기본 서울)
+                loadSavedLocation();
+                markPlaceChips(state.placeKey || 'seoul');
+
                 progress(12, '별자리 데이터를 준비하는 중…');
                 buildBackgroundStars();
                 buildMilkyWay();
@@ -2520,9 +2568,7 @@
                     }
                 }, 1400);
 
-                // 위치 자동 반영 (거부하면 서울 유지)
-                setTimeout(() => useGps(true), 500);
-
+                // 부팅 시 위치 자동 요청 없음 — 저장된 마지막 위치(없으면 서울)로 시작
                 window.__starmap.ready = true;
             } catch (err) {
                 errors.push('boot: ' + String(err));
