@@ -786,6 +786,65 @@
             pointer-events: none;
         }
 
+        /* ---------- 별자리 이름 (화면 중심 부근 플로팅 라벨) ---------- */
+        #constLabels {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 3;
+        }
+
+        .const-label {
+            position: absolute;
+            left: 0;
+            top: 0;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            cursor: pointer;
+            padding: 7px 11px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.09em;
+            color: rgba(200, 220, 250, 0.58);
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.92), 0 0 3px rgba(0, 0, 0, 0.95);
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.38s ease, color 0.28s ease, border-color 0.28s ease, background 0.28s ease;
+        }
+
+        .const-label::before {
+            content: "";
+            display: inline-block;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            margin-right: 7px;
+            vertical-align: middle;
+            background: rgba(160, 200, 255, 0.55);
+            box-shadow: 0 0 7px rgba(140, 190, 255, 0.8);
+        }
+
+        .const-label.near {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .const-label.on {
+            color: #ffe98a;
+            border-color: rgba(255, 233, 138, 0.30);
+            background: rgba(9, 16, 28, 0.46);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+        }
+
+        .const-label.on::before {
+            background: #ffe98a;
+            box-shadow: 0 0 9px rgba(255, 233, 138, 0.9);
+        }
+
         /* 작은 화면(가로 모드 포함) */
         @media (max-height: 480px) {
             #sheet {
@@ -814,6 +873,7 @@
 <body>
     <canvas id="c"></canvas>
     <div id="labels"></div>
+    <div id="constLabels"></div>
 
     <header id="top">
         <div class="brand">
@@ -869,8 +929,14 @@
                 <button class="gbtn" id="gGps"><span class="ic">📍</span>위치 갱신</button>
             </div>
 
+            <div class="section-title">하늘에 그리기</div>
+            <div class="chips">
+                <button class="chip active" id="chipOrbits" aria-pressed="true">🪐 공전 궤도</button>
+            </div>
+
             <p class="hint">
                 한 손가락으로 <b>돌리고</b>, 두 손가락으로 <b>확대</b>, 별을 <b>톡</b> 누르면 자세히 보여요.<br>
+                화면 가운데 올려 둔 <b>별자리 이름</b>을 누르면 그 별자리 별들이 밝아지고 설명이 뜹니다.<br>
                 아이폰 사파리 <b>공유 → 홈 화면에 추가</b>를 하면 앱처럼 전체 화면으로 열립니다.
             </p>
         </div>
@@ -1782,6 +1848,281 @@
             constellation.geo = geo;
         }
 
+        // --- 별자리 이름 · 설명 사전 ---
+        // astro_data.js 의 STARS_DATA 에 등장하는 모든 const 키를 빠짐없이 담는다.
+        const CONSTELLATION_INFO = {
+            "Orion": {
+                ko: '오리온자리', en: 'Orion', season: '겨울',
+                desc: '사냥꾼 오리온의 모습을 한 겨울 밤하늘의 대표 별자리입니다. 허리에는 삼태성이라 불리는 세 별이 나란히 놓여 있고, 왼쪽 어깨의 베텔게우스는 붉게, 오른발의 리겔은 푸르게 빛납니다. 1월 초 자정 무렵 남쪽 하늘에서 가장 높이 떠오릅니다.'
+            },
+            "Canis Major": {
+                ko: '큰개자리', en: 'Canis Major', season: '겨울',
+                desc: '오리온의 사냥개로 그려지는 별자리로, 밤하늘에서 가장 밝은 시리우스를 품고 있습니다. 시리우스는 겨울철 대삼각형의 한 꼭짓점이고, 지평선 가까이에서 볼 때 반짝임이 유난히 심합니다.'
+            },
+            "Canis Minor": {
+                ko: '작은개자리', en: 'Canis Minor', season: '겨울',
+                desc: '큰개자리 옆에 나란히 놓인 작은 별자리로, 프로키온 하나가 별자리의 거의 전부입니다. 프로키온은 시리우스·베텔게우스와 함께 겨울철 대삼각형을 이룹니다.'
+            },
+            "Gemini": {
+                ko: '쌍둥이자리', en: 'Gemini', season: '겨울',
+                desc: '카스토르와 폴룩스 두 별이 나란히 서서 쌍둥이의 머리를 이룹니다. 12월 중순에는 밤새 볼 수 있고, 해마다 12월 중순에는 이 별자리에서 쌍둥이자리 유성우가 쏟아집니다.'
+            },
+            "Taurus": {
+                ko: '황소자리', en: 'Taurus', season: '겨울',
+                desc: '알데바란을 붉은 눈으로 한 황소의 모습입니다. 황도 위에 있어 달과 행성이 자주 지나가고, 어깨 쪽에는 플레이아데스 성단이 함께 보입니다.'
+            },
+            "Auriga": {
+                ko: '마차부자리', en: 'Auriga', season: '겨울',
+                desc: '카펠라를 머리에 이고 다섯 개의 밝은 별이 오각형을 이루는 별자리입니다. 은하수가 지나는 자리라 망원경으로 보면 산개성단이 여럿 들어 있습니다.'
+            },
+            "Perseus": {
+                ko: '페르세우스자리', en: 'Perseus', season: '가을·겨울',
+                desc: '미르파크를 중심으로 가을에서 겨울로 넘어가는 하늘에 걸친 별자리입니다. 매년 8월 중순의 페르세우스 유성우가 이 별자리에서 퍼져 나옵니다.'
+            },
+            "Lyra": {
+                ko: '거문고자리', en: 'Lyra', season: '여름',
+                desc: '직녀성이라 불리는 베가가 별자리의 으뜸별입니다. 작은 별자리이지만 베가는 여름철 대삼각형의 꼭짓점이고, 바로 옆에는 고리 모양 성운이 있습니다.'
+            },
+            "Aquila": {
+                ko: '독수리자리', en: 'Aquila', season: '여름',
+                desc: '견우성이라 불리는 알타이르가 두 날개 사이에 놓여 있습니다. 베가·데네브와 함께 여름철 대삼각형을 이루며, 은하수를 따라 길게 늘어선 모양입니다.'
+            },
+            "Cygnus": {
+                ko: '백조자리', en: 'Cygnus', season: '여름·가을',
+                desc: '데네브에서 별들이 여러 갈래로 뻗어 나가 십자가 같은 모양을 만듭니다. 은하수 위를 나는 백조로 그려지며, 데네브는 여름철 대삼각형의 한 꼭짓점입니다.'
+            },
+            "Ursa Major": {
+                ko: '큰곰자리', en: 'Ursa Major', season: '사계절',
+                desc: '국자 모양의 북두칠성이 곰의 꼬리와 엉덩이 부분을 이룹니다. 국자 그릇 끝의 두 별(두베·메라크)을 이으면 북극성이 있는 방향을 찾을 수 있습니다.'
+            },
+            "Ursa Minor": {
+                ko: '작은곰자리', en: 'Ursa Minor', season: '사계절',
+                desc: '국자 손잡이 끝에 지금의 북극성 폴라리스가 있습니다. 폴라리스는 밤새 거의 움직이지 않아 하늘에서 방향을 잡는 기준이 됩니다.'
+            },
+            "Cassiopeia": {
+                ko: '카시오페이아자리', en: 'Cassiopeia', season: '가을',
+                desc: '다섯 개의 밝은 별이 W자 모양을 이루는 별자리입니다. 북극성의 반대편에 있어 북두칠성과 함께 계절을 알려 주는 시계 구실을 합니다.'
+            },
+            "Boötes": {
+                ko: '목동자리', en: "Bo\u00f6tes", season: '봄',
+                desc: '아르크투루스가 목동의 무릎에 빛나는 봄철 별자리입니다. 북두칠성 손잡이를 따라 호를 그리면 아르크투루스에 닿는데, 이를 봄의 대곡선이라 부릅니다.'
+            },
+            "Leo": {
+                ko: '사자자리', en: 'Leo', season: '봄',
+                desc: '레굴루스를 심장으로 한 사자 모양으로, 낫처럼 휘어진 별들이 갈기를 이룹니다. 황도 위에 있어 행성이 자주 지나가고, 11월 중순에는 사자자리 유성우가 보입니다.'
+            },
+            "Virgo": {
+                ko: '처녀자리', en: 'Virgo', season: '봄',
+                desc: '스피카 하나만 유난히 밝고 나머지는 흐릿해 어두운 밤에 찾기 좋은 별자리입니다. 봄철 사자자리 옆 남쪽 하늘에 넓게 걸쳐 있습니다.'
+            },
+            "Hydra": {
+                ko: '바다뱀자리', en: 'Hydra', season: '봄',
+                desc: '밤하늘에서 가장 길게 늘어진 별자리로, 머리에서 꼬리까지 밤하늘을 넓게 가로지릅니다. 몸통 심장 자리에 알파르드가 있습니다.'
+            },
+            "Centaurus": {
+                ko: '센타우루스자리', en: 'Centaurus', season: '봄',
+                desc: '남쪽 하늘의 켄타우로스로, 태양에서 가장 가까운 별계인 알파 센타우리가 이 안에 있습니다. 우리나라에서는 남쪽 지평선 가까이에서 일부만 살짝 보입니다.'
+            },
+            "Crux": {
+                ko: '남십자자리', en: 'Crux', season: '봄',
+                desc: '남반구에서 방향을 잡는 길잡이 별자리입니다. 우리나라에서는 거의 지평선 아래에 있어, 남쪽 나라로 여행했을 때 만나게 되는 별자리입니다.'
+            },
+            "Carina": {
+                ko: '용골자리', en: 'Carina', season: '겨울·봄',
+                desc: '옛 아르고호 배의 용골 부분으로, 밤하늘에서 두 번째로 밝은 카노푸스가 있습니다. 남반구 하늘에 크게 펼쳐진 별자리입니다.'
+            },
+            "Eridanus": {
+                ko: '에리다누스자리', en: 'Eridanus', season: '겨울',
+                desc: '에리다누스강을 그린 별자리로, 오리온의 발치에서 남쪽 하늘 끝까지 구불구불 흘러갑니다. 강의 끝자락에 밝은 아케르나르가 있습니다.'
+            },
+            "Scorpius": {
+                ko: '전갈자리', en: 'Scorpius', season: '여름',
+                desc: '심장에 붉은 안타레스가 있고 꼬리가 S자로 길게 휘어집니다. 여름 남쪽 하늘 낮게 걸쳐 있어 우리나라에서는 꼬리 끝부분이 잘 보이지 않습니다.'
+            },
+            "Sagittarius": {
+                ko: '궁수자리', en: 'Sagittarius', season: '여름',
+                desc: '찻주전자 모양의 별들로 그려지며, 우리은하의 중심이 이 별자리 뒤쪽에 있습니다. 여름밤 남쪽 하늘에서 은하수가 가장 진하게 보이는 곳입니다.'
+            },
+            "Piscis Austrinus": {
+                ko: '남쪽물고기자리', en: 'Piscis Austrinus', season: '가을',
+                desc: '가을 남쪽 하늘에 포말하우트 하나만 외롭게 밝은 별자리입니다. 물고기가 물을 마시는 모양으로 그려집니다.'
+            },
+            "Aries": {
+                ko: '양자리', en: 'Aries', season: '가을',
+                desc: '황도 12궁의 첫 별자리로, 하말이 으뜸별입니다. 별들은 흐릿하지만 해마다 3~4월에 태양이 이 자리를 지나갑니다.'
+            },
+            "Pavo": {
+                ko: '공작자리', en: 'Pavo', season: '남반구',
+                desc: '공작의 모습을 한 남반구 별자리로, 으뜸별은 피코크입니다. 우리나라에서는 지평선 아래로 내려가 거의 보이지 않습니다.'
+            },
+            "Grus": {
+                ko: '두루미자리', en: 'Grus', season: '가을',
+                desc: '가을 남쪽 하늘에 길게 뻗은 두루미의 모습으로, 으뜸별 알나이르가 목 부근에 있습니다. 포말하우트에서 별을 따라 남쪽으로 내려가면 이 별자리에 닿습니다.'
+            },
+            "Vela": {
+                ko: '돛자리', en: 'Vela', season: '봄',
+                desc: '옛 아르고호 배의 돛에 해당하는 남반구 별자리입니다. 희귀한 볼프-레이에 별을 품은 레고르가 으뜸별이고, 우리나라에서는 남쪽 지평선 가까이에서 일부만 보입니다.'
+            },
+            "Triangulum Australe": {
+                ko: '남쪽삼각형자리', en: 'Triangulum Australe', season: '남반구',
+                desc: '세 별이 만드는 작은 삼각형으로, 남십자자리 바로 옆에 있습니다. 남반구에서는 여름철에 뚜렷하게 보입니다.'
+            }
+        };
+
+        // --- 별자리 중심 방향 / 플로팅 이름 라벨 ---
+        const constellations = [];   // { key, stars, ra, dec, world, el }
+        const _constDir = new THREE.Vector3();
+        const _constProj = new THREE.Vector3();
+        const _constCamDir = new THREE.Vector3();
+        let constLabelTick = 0;
+
+        function unitVectorFromRaDec(ra, dec) {
+            const raRad = ra * 15 * D2R;
+            const decRad = dec * D2R;
+            return new THREE.Vector3(
+                Math.cos(decRad) * Math.cos(raRad),
+                Math.cos(decRad) * Math.sin(raRad),
+                Math.sin(decRad)
+            );
+        }
+
+        function buildConstellationLabels() {
+            const host = document.getElementById('constLabels');
+            Object.keys(constellationGroups).forEach((key) => {
+                const stars = constellationGroups[key] || [];
+                if (!stars.length) return;
+                const info = CONSTELLATION_INFO[key];
+                const el = document.createElement('div');
+                el.className = 'const-label';
+                el.textContent = info ? info.ko : key;
+                el.setAttribute('role', 'button');
+                el.setAttribute('aria-label', (info ? info.ko : key) + ' 설명 보기');
+                el.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    selectConstellation(key);
+                });
+                host.appendChild(el);
+                constellations.push({ key, stars, ra: 0, dec: 0, world: new THREE.Vector3(), el });
+            });
+        }
+
+        // rebuildSky() 마다 호출 — 소속 별들의 단위 벡터 평균을 정규화한 중심 방향을 계산
+        function computeConstellationCenters() {
+            const sum = new THREE.Vector3();
+            constellations.forEach((c) => {
+                sum.set(0, 0, 0);
+                c.stars.forEach((m) => {
+                    const s = m.userData.data;
+                    sum.add(unitVectorFromRaDec(s.ra, s.dec));
+                });
+                if (sum.lengthSq() < 1e-9) { c.world.set(0, -1, 0); return; }
+                sum.normalize();
+                c.dec = Math.asin(clamp(sum.z, -1, 1)) * R2D;
+                let raDeg = Math.atan2(sum.y, sum.x) * R2D;
+                if (raDeg < 0) raDeg += 360;
+                c.ra = raDeg / 15;
+                const { azimuth, altitude } = raDecToAzAlt(c.ra, c.dec, state.lat, state.lst);
+                c.world.copy(azAltToVector3(azimuth, altitude, STAR_SCALE * 0.998));
+            });
+        }
+
+        function constellationCenterText(key) {
+            const c = constellations.find((x) => x.key === key);
+            if (!c) return '-';
+            return c.ra.toFixed(2) + 'h / ' + c.dec.toFixed(1) + '°';
+        }
+
+        // 매 프레임(약 12fps) 화면 정중앙 부근에 들어온 별자리 이름 1~2개만 띄운다
+        function updateConstellationLabels() {
+            if (!constellations.length) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const cx = w / 2, cy = h / 2;
+            const ANG_LIMIT = 20;                          // 시선 방향과 20° 이내
+            const PX_LIMIT = Math.min(w, h) * 0.24;        // 또는 투영 화면 중심 반경 24% 이내
+            camera.getWorldDirection(_constCamDir);
+
+            const near = [];
+            for (let i = 0; i < constellations.length; i++) {
+                const c = constellations[i];
+                // 지평선 아래로 내려간 별자리는 이름을 띄우지 않는다
+                if (c.world.y < STAR_SCALE * 0.01) { c.el.classList.remove('near'); continue; }
+                _constDir.copy(c.world).normalize();
+                const ang = Math.acos(clamp(_constCamDir.dot(_constDir), -1, 1)) * R2D;
+                _constProj.copy(c.world).project(camera);
+                if (_constProj.z > 1) { c.el.classList.remove('near'); continue; }
+                const sx = (_constProj.x * 0.5 + 0.5) * w;
+                const sy = (-_constProj.y * 0.5 + 0.5) * h;
+                const px = Math.hypot(sx - cx, sy - cy);
+                const onScreen = sx > 46 && sx < w - 46 && sy > 64 && sy < h - 64;
+                if (!onScreen || !(ang <= ANG_LIMIT || px <= PX_LIMIT)) {
+                    c.el.classList.remove('near');
+                    continue;
+                }
+                near.push({ c, sx, sy, ang });
+            }
+
+            near.sort((a, b) => a.ang - b.ang);
+            const shown = [];
+            for (let i = 0; i < near.length && shown.length < 2; i++) {
+                // 두 라벨이 겹치지 않게 서로 충분히 떨어뜨린다
+                if (shown.some((s) => Math.hypot(s.sx - near[i].sx, s.sy - near[i].sy) < 96)) continue;
+                shown.push(near[i]);
+            }
+
+            constellations.forEach((c) => {
+                const hit = shown.find((s) => s.c.key === c.key);
+                if (hit) {
+                    c.el.style.left = hit.sx.toFixed(1) + 'px';
+                    c.el.style.top = hit.sy.toFixed(1) + 'px';
+                    c.el.classList.add('near');
+                } else {
+                    c.el.classList.remove('near');
+                }
+            });
+        }
+
+        // 별자리 이름 라벨을 누르면: 소속 별 강조 + 하단 반투명 카드에 설명 (#sheet 는 열지 않음)
+        function selectConstellation(key) {
+            const info = CONSTELLATION_INFO[key];
+            const stars = constellationGroups[key] || [];
+            if (!info || !stars.length) return;
+            if (state.selected && state.selected.type === 'constellation' && state.selected.key === key) {
+                clearSelection(true);
+                return;
+            }
+            clearSelection(true);
+            state.selected = { type: 'constellation', key };
+
+            stars.forEach((m) => {
+                m.material.color.setHex(0xffe066);
+                m.scale.setScalar(1.55);
+                selectedList.push(m);
+            });
+            labels.forEach((l) => {
+                if (l.kind === 'star' && l.ref.userData.data.const === key) l.el.classList.add('sel');
+            });
+            constellations.forEach((c) => c.el.classList.toggle('on', c.key === key));
+
+            const memberNames = stars.map((m) => m.userData.data.name);
+            const details = document.getElementById('details');
+            details.innerHTML = cardShell('별자리', info.ko, `
+                        <p class="desc">${info.desc}</p>
+                        <div class="kv">
+                            <div><span>영문명</span><b>${info.en}</b></div>
+                            <div><span>계절</span><b>${info.season}</b></div>
+                            <div><span>보이는 별</span><b>${stars.length}개</b></div>
+                            <div><span>중심 적경/적위</span><b>${constellationCenterText(key)}</b></div>
+                        </div>
+                        <p class="desc" style="margin-top:10px"><b style="color:#b8d4ff">주요 별</b> · ${memberNames.join(', ')}</p>`);
+            details.classList.add('show');
+            bindCardOpacity(details);
+            details.querySelectorAll('[data-close]').forEach((btn) => {
+                btn.addEventListener('click', () => clearSelection(false));
+            });
+        }
+
         // --- 행성 / 태양 / 달 ---
         function addPlanetMesh({ name, radius, material, color, type, data, labelText, labelColor, glowColor, glowOpacity }) {
             const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 28), material);
@@ -1881,6 +2222,177 @@
             D = D % 360;
             if (D < 0) D += 360;
             return D / 360;
+        }
+
+        // 태양계 행성의 지구중심 적경/적위 — JPL 근사 궤도요소(1800~2050년)
+        const ORBITAL_ELEMENTS = {
+            Mercury: {
+                a: [0.38709927, 0.00000037], e: [0.20563593, 0.00001906], i: [7.00497902, -0.00594749],
+                L: [252.25032350, 149472.67411175], w: [77.45779628, 0.16047689], om: [48.33076593, -0.12534081]
+            },
+            Venus: {
+                a: [0.72333566, 0.00000390], e: [0.00677672, -0.00004107], i: [3.39467605, -0.00078890],
+                L: [181.97909950, 58517.81538729], w: [131.60246718, 0.00268329], om: [76.67984255, -0.27769418]
+            },
+            Earth: {
+                a: [1.00000261, 0.00000562], e: [0.01671123, -0.00004392], i: [-0.00001531, -0.01294668],
+                L: [100.46457166, 35999.37244981], w: [102.93768193, 0.32327364], om: [0.0, 0.0]
+            },
+            Mars: {
+                a: [1.52371034, 0.00001847], e: [0.09339410, 0.00007882], i: [1.84969142, -0.00813131],
+                L: [-4.55343205, 19140.30268499], w: [-23.94362959, 0.44441088], om: [49.55953891, -0.29257343]
+            },
+            Jupiter: {
+                a: [5.20288700, -0.00011607], e: [0.04838624, -0.00013253], i: [1.30439695, -0.00183714],
+                L: [34.39644051, 3034.74612775], w: [14.72847983, 0.21252668], om: [100.47390909, 0.20469106]
+            },
+            Saturn: {
+                a: [9.53667594, -0.00125060], e: [0.05386179, -0.00050991], i: [2.48599187, 0.00193609],
+                L: [49.95424423, 1222.49362201], w: [92.59887831, -0.41897216], om: [113.66242448, -0.28867794]
+            }
+        };
+
+        function heliocentricXYZ(name, jd) {
+            const el = ORBITAL_ELEMENTS[name];
+            const T = (jd - 2451545.0) / 36525.0;
+            const a = el.a[0] + el.a[1] * T;
+            const e = el.e[0] + el.e[1] * T;
+            const I = (el.i[0] + el.i[1] * T) * D2R;
+            const L = (el.L[0] + el.L[1] * T) * D2R;
+            const wbar = (el.w[0] + el.w[1] * T) * D2R;
+            const om = (el.om[0] + el.om[1] * T) * D2R;
+
+            const M = Math.atan2(Math.sin(L - wbar), Math.cos(L - wbar));
+            let E = M + e * Math.sin(M);
+            for (let k = 0; k < 8; k++) {
+                const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+                E -= dE;
+                if (Math.abs(dE) < 1e-10) break;
+            }
+            const xp = a * (Math.cos(E) - e);
+            const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+            const w = wbar - om;
+            const cw = Math.cos(w), sw = Math.sin(w), co = Math.cos(om), so = Math.sin(om);
+            const ci = Math.cos(I), si = Math.sin(I);
+            return {
+                x: xp * (cw * co - sw * so * ci) + yp * (-sw * co - cw * so * ci),
+                y: xp * (cw * so + sw * co * ci) + yp * (-sw * so + cw * co * ci),
+                z: xp * (sw * si) + yp * (cw * si)
+            };
+        }
+
+        function eclipticToEquatorial(x, y, z, jd) {
+            const eps = (23.439291 - 0.0130042 * ((jd - 2451545.0) / 36525.0)) * D2R;
+            const ye = y * Math.cos(eps) - z * Math.sin(eps);
+            const ze = y * Math.sin(eps) + z * Math.cos(eps);
+            const r = Math.hypot(x, ye, ze) || 1;
+            const dec = Math.asin(clamp(ze / r, -1, 1)) * R2D;
+            let ra = Math.atan2(ye, x) * R2D;
+            if (ra < 0) ra += 360;
+            return { ra: ra / 15, dec };
+        }
+
+        function getSunPosition(jd) {
+            const e = heliocentricXYZ('Earth', jd);
+            return eclipticToEquatorial(-e.x, -e.y, -e.z, jd);
+        }
+
+        function getPlanetPosition(name, jd) {
+            const p = heliocentricXYZ(name, jd);
+            const e = heliocentricXYZ('Earth', jd);
+            return eclipticToEquatorial(p.x - e.x, p.y - e.y, p.z - e.z, jd);
+        }
+
+        // =========================================================================
+        //  태양·달·행성의 공전 궤도 (천구 위에 그리는 가는 선)
+        // =========================================================================
+        // 각 천체가 한 주기 동안 천구에 그리는 경로를 지구중심 적경/적위로 샘플링하고,
+        // rebuildSky() 마다 현재 관측지의 지평좌표로 함께 옮겨 그린다.
+        const ORBIT_DEFS = [
+            { key: 'Sun', period: 365.25, segments: 360, color: 0xffd27a, opacity: 0.30 },      // 황도(1년)
+            { key: 'Moon', period: 27.321661, segments: 240, color: 0xdfe9ff, opacity: 0.26 },  // 백도(1항성월)
+            { key: 'Mercury', period: 115.88, segments: 200, color: 0xc6ced9, opacity: 0.26 },  // 회합 주기
+            { key: 'Venus', period: 583.92, segments: 200, color: 0xffe2a6, opacity: 0.30 },
+            { key: 'Mars', period: 779.94, segments: 200, color: 0xff9d7d, opacity: 0.28 },
+            { key: 'Jupiter', period: 398.88, segments: 200, color: 0xffcf8a, opacity: 0.26 },
+            { key: 'Saturn', period: 378.09, segments: 200, color: 0xe9d6a2, opacity: 0.26 }
+        ];
+
+        const orbits = { group: null, enabled: true, items: [] };
+
+        function buildOrbits() {
+            const group = new THREE.Group();
+            group.renderOrder = -1;
+            scene.add(group);
+            orbits.group = group;
+
+            ORBIT_DEFS.forEach((def) => {
+                const count = def.segments + 1;
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+                const line = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({
+                    color: def.color,
+                    transparent: true,
+                    opacity: def.opacity,
+                    depthWrite: false,
+                    depthTest: true
+                }));
+                line.frustumCulled = false;
+                line.renderOrder = -1;
+                group.add(line);
+                orbits.items.push({
+                    def, line, geo, count,
+                    ra: new Float64Array(count),
+                    dec: new Float64Array(count)
+                });
+            });
+
+            group.visible = orbits.enabled;
+        }
+
+        function updateOrbits() {
+            if (!orbits.items.length) return;
+            const R = STAR_SCALE * 0.997;
+            const jd0 = state.jd;
+            orbits.items.forEach((item) => {
+                const def = item.def;
+                const count = item.count;
+                const ra = item.ra, dec = item.dec;
+                const step = def.period / def.segments;
+
+                for (let i = 0; i < count; i++) {
+                    const jd = jd0 + i * step;
+                    let pos;
+                    if (def.key === 'Sun') pos = getSunPosition(jd);
+                    else if (def.key === 'Moon') pos = getMoonPosition(jd);
+                    else pos = getPlanetPosition(def.key, jd);
+                    ra[i] = pos.ra;
+                    dec[i] = pos.dec;
+                }
+
+                const attr = item.geo.getAttribute('position');
+                const arr = attr.array;
+                for (let i = 0; i < count; i++) {
+                    const { azimuth, altitude } = raDecToAzAlt(ra[i], dec[i], state.lat, state.lst);
+                    const az = azimuth * D2R, alt = altitude * D2R;
+                    const hh = R * Math.cos(alt);
+                    arr[i * 3] = hh * Math.sin(az);
+                    arr[i * 3 + 1] = R * Math.sin(alt);
+                    arr[i * 3 + 2] = -hh * Math.cos(az);
+                }
+                attr.needsUpdate = true;
+                item.geo.computeBoundingSphere();
+            });
+        }
+
+        function setOrbitsVisible(v) {
+            orbits.enabled = !!v;
+            if (orbits.group) orbits.group.visible = orbits.enabled;
+            const chip = document.getElementById('chipOrbits');
+            if (chip) {
+                chip.classList.toggle('active', orbits.enabled);
+                chip.setAttribute('aria-pressed', orbits.enabled ? 'true' : 'false');
+            }
         }
 
         function getMoonPosition(jd) {
@@ -2031,16 +2543,22 @@
 
             starObjects.forEach((m) => place(m, m.userData.data.ra, m.userData.data.dec, STAR_SCALE));
 
-            const sunData = { ra: 18.0, dec: -23.4 };
+            const sun = getSunPosition(state.jd);
             planetObjects.forEach((m) => {
                 if (m.userData.name === 'Sun') {
-                    place(m, sunData.ra, sunData.dec, STAR_SCALE);
+                    m.userData.currentRa = sun.ra;
+                    m.userData.currentDec = sun.dec;
+                    place(m, sun.ra, sun.dec, STAR_SCALE);
                 } else if (m.userData.type === 'moon') {
                     const mp = getMoonPosition(state.jd);
+                    m.userData.currentRa = mp.ra;
+                    m.userData.currentDec = mp.dec;
                     place(m, mp.ra, mp.dec, STAR_SCALE);
                 } else {
-                    const p = m.userData.data;
-                    place(m, p.ra, p.dec, STAR_SCALE);
+                    const pp = getPlanetPosition(m.userData.name, state.jd);
+                    m.userData.currentRa = pp.ra;
+                    m.userData.currentDec = pp.dec;
+                    place(m, pp.ra, pp.dec, STAR_SCALE);
                 }
             });
 
@@ -2062,6 +2580,10 @@
             constellation.geo.getAttribute('position').needsUpdate = true;
 
             updateMilkyWay();
+
+            // 별자리 중심 방향과 공전 궤도도 현재 시각·관측지에 맞춰 함께 갱신
+            computeConstellationCenters();
+            updateOrbits();
         }
 
         // =========================================================================
@@ -2207,6 +2729,7 @@
             document.getElementById('details').classList.remove('show');
             document.getElementById('details').innerHTML = '';
             labels.forEach(l => l.el.classList.remove('sel'));
+            document.querySelectorAll('#constLabels .const-label.on').forEach(el => el.classList.remove('on'));
             if (!keepSheet) closeSheet();
         }
 
@@ -2320,11 +2843,15 @@
                 obj.scale.setScalar(1.6);
                 selectedList.push(obj);
 
+                // 행성·태양·달은 rebuildSky()에서 계산한 현재 적경/적위를 쓴다
+                const curRa = Number.isFinite(obj.userData.currentRa) ? obj.userData.currentRa : (data && typeof data.ra === 'number' ? data.ra : 0);
+                const curDec = Number.isFinite(obj.userData.currentDec) ? obj.userData.currentDec : (data && typeof data.dec === 'number' ? data.dec : 0);
+
                 html = cardShell(typeName, name === 'Sun' ? '태양' : name === 'Moon' ? '달' : name, `
                         <p class="desc">${desc}</p>
                         <div class="kv">
                             <div><span>종류</span><b>${typeName}</b></div>
-                            <div><span>적경/적위</span><b>${(data?.ra ?? 0).toFixed(2)}h / ${(data?.dec ?? 0).toFixed(1)}°</b></div>
+                            <div><span>적경/적위</span><b>${curRa.toFixed(2)}h / ${curDec.toFixed(1)}°</b></div>
                         </div>`);
             } else if (obj.userData.type === 'galaxy') {
                 const g = obj.userData.data;
@@ -2552,6 +3079,16 @@
         document.getElementById('chipGps').addEventListener('click', () => useGps(false));
         document.getElementById('gGps').addEventListener('click', () => useGps(false));
 
+        // 공전 궤도 표시 토글 (기본값 ON)
+        const chipOrbits = document.getElementById('chipOrbits');
+        if (chipOrbits) {
+            chipOrbits.addEventListener('click', () => {
+                setOrbitsVisible(!orbits.enabled);
+                toast(orbits.enabled ? '태양·달·행성의 공전 궤도를 표시합니다.' : '공전 궤도를 숨겼습니다.');
+            });
+            setOrbitsVisible(true);
+        }
+
         // 토스트
         let toastTimer = null;
         function toast(msg) {
@@ -2633,6 +3170,13 @@
                 });
             }
 
+            // 화면 중심 부근 별자리 이름 (초당 12회 정도만 갱신)
+            constLabelTick += dt;
+            if (constLabelTick > 0.08) {
+                constLabelTick = 0;
+                updateConstellationLabels();
+            }
+
             renderer.render(scene, camera);
             labelRenderer.render(scene, camera);
         }
@@ -2678,7 +3222,9 @@
                 buildMilkyWay();
                 buildStars();
                 buildConstellationLines();
+                buildConstellationLabels();
                 buildPlanets();
+                buildOrbits();
                 buildCompass();
                 progress(45, '하늘을 계산하는 중…');
                 rebuildSky();
@@ -2732,8 +3278,59 @@
                 planets: planetObjects.length,
                 galaxies: galaxyObjects.length,
                 milkyWay: milkyWay.sparkCount,
-                labels: labels.length
+                labels: labels.length,
+                constellations: constellations.length,
+                orbitLines: orbits.items.length
             }),
+            constellations: () => constellations.map((c) => ({
+                key: c.key,
+                ko: (CONSTELLATION_INFO[c.key] || {}).ko || c.key,
+                ra: +c.ra.toFixed(3),
+                dec: +c.dec.toFixed(2),
+                near: c.el.classList.contains('near'),
+                on: c.el.classList.contains('on'),
+                left: c.el.style.left,
+                top: c.el.style.top
+            })),
+            nearConstellations: () => constellations
+                .filter((c) => c.el.classList.contains('near'))
+                .map((c) => (CONSTELLATION_INFO[c.key] || {}).ko || c.key),
+            lookAtConstellation: (key) => {
+                const c = constellations.find((x) => x.key === key);
+                if (!c) return null;
+                const p = new THREE.Vector3().copy(c.world).normalize();
+                const alt = Math.asin(clamp(p.y, -1, 1)) * R2D;
+                let az = Math.atan2(p.x, -p.z) * R2D;
+                if (az < 0) az += 360;
+                window.__starmap.setView(az, alt, 50);
+                return { az, alt, ra: c.ra, dec: c.dec };
+            },
+            selectConstellation,
+            orbits: () => ({
+                enabled: orbits.enabled,
+                visible: !!(orbits.group && orbits.group.visible),
+                lines: orbits.items.map((it) => {
+                    const a = it.geo.getAttribute('position').array;
+                    let finite = true;
+                    for (let i = 0; i < a.length; i++) { if (!isFinite(a[i])) { finite = false; break; } }
+                    return {
+                        key: it.def.key,
+                        points: it.count,
+                        color: '#' + it.def.color.toString(16).padStart(6, '0'),
+                        opacity: it.def.opacity,
+                        finite,
+                        p0: [+a[0].toFixed(1), +a[1].toFixed(1), +a[2].toFixed(1)],
+                        p100: [+a[300].toFixed(1), +a[301].toFixed(1), +a[302].toFixed(1)]
+                    };
+                })
+            }),
+            setOrbits: (v) => { setOrbitsVisible(v); return orbits.enabled; },
+            currentPositions: () => planetObjects.map((m) => ({
+                name: m.userData.name,
+                ra: m.userData.currentRa,
+                dec: m.userData.currentDec
+            })),
+            detailsText: () => document.getElementById('details').innerText,
             setView: (yaw, pitch, fov) => {
                 if (state.ar) disableAr();
                 state.yaw = yaw; state.pitch = pitch;
