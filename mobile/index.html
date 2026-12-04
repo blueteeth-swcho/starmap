@@ -1221,6 +1221,34 @@
             return t;
         }
 
+        // --- 지평면(땅) 그라데이션 ---
+        // 캔버스 위쪽(y=0)이 지평선, 아래로 갈수록 천저(발밑)입니다.
+        // 지평선 바로 아래는 옅은 남회색 안개로 얇게 이어지고, 아래로 갈수록
+        // 밤땅처럼 짙어지도록 두어 하늘과 땅이 한눈에 갈리게 합니다.
+        function makeGroundTexture() {
+            const W = 8, H = 512;
+            const cv = document.createElement('canvas');
+            cv.width = W; cv.height = H;
+            const ctx = cv.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0.0000, 'rgba(122,152,190,0.00)');
+            g.addColorStop(0.0025, 'rgba(92,122,160,0.55)');
+            g.addColorStop(0.0090, 'rgba(58,82,112,0.86)');
+            g.addColorStop(0.0260, 'rgba(33,49,69,0.97)');
+            g.addColorStop(0.0800, 'rgba(20,31,45,1.0)');
+            g.addColorStop(0.2500, 'rgba(12,19,29,1.0)');
+            g.addColorStop(0.6000, 'rgba(7,11,18,1.0)');
+            g.addColorStop(1.0000, 'rgba(4,6,11,1.0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H);
+            const t = new THREE.CanvasTexture(cv);
+            t.colorSpace = THREE.SRGBColorSpace;
+            t.minFilter = THREE.LinearFilter;
+            t.magFilter = THREE.LinearFilter;
+            t.generateMipmaps = false;
+            return t;
+        }
+
         // --- 은하 이미지(실사) ---
         // assets/ 는 저장소 루트의 실제 천체 사진을 모바일에 맞게 다듬은 사본입니다.
         // 실패하면 루트 원본 → 절차적 텍스처 순으로 떨어집니다.
@@ -2470,8 +2498,31 @@
             });
         }
 
+        // --- 수평면(지평면) ---
+        // 지평선(y=0) 아래를 반투명 반구로 덮어, 위쪽 하늘은 그대로 선명하게 두고
+        // 아래쪽 천체·궤도는 땅 밑으로 잠겨 은은하게 비쳐 보이게 합니다.
+        let horizonPlane = null;
+        function buildHorizonPlane() {
+            const R = STAR_SCALE * 0.86;         // 은하 이미지(0.88)·별(1.0)보다 안쪽에서 덮는다
+            const geo = new THREE.SphereGeometry(R, 128, 48, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+            const mat = new THREE.MeshBasicMaterial({
+                map: makeGroundTexture(),
+                transparent: true,
+                opacity: 0.74,
+                depthWrite: false,
+                side: THREE.BackSide           // 천구 안에서 보므로 안쪽 면을 그린다
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            // 별(0)·은하수(-2)·궤도(0)보다 나중에 그려져 그 위를 덮는 오버레이
+            mesh.renderOrder = 4;
+            mesh.frustumCulled = false;
+            scene.add(mesh);
+            horizonPlane = mesh;
+        }
+
         // --- 방위 / 지평선 ---
         let gridHelper = null;
+        let horizonRing = null;
         function buildCompass() {
             // 방위 글자는 3D 하늘에 띄우지 않고, 화면 가장자리(#compassLayer)에
             // 매 프레임 투영해 그리는 라벨로 대신합니다. 여기서는 지평선 링과 격자만 만듭니다.
@@ -2482,13 +2533,18 @@
             }
             const geo = new THREE.BufferGeometry().setFromPoints(pts);
             const ring = new THREE.Line(geo, new THREE.LineBasicMaterial({
-                color: 0x2b4a72, transparent: true, opacity: 0.5, depthWrite: false
+                color: 0x3c608f, transparent: true, opacity: 0.62, depthWrite: false
             }));
+            // 수평면 가장자리 위에 얹어 경계선이 또렷하게 남도록 한다
+            ring.renderOrder = 6;
+            ring.frustumCulled = false;
             scene.add(ring);
+            horizonRing = ring;
 
             const grid = new THREE.PolarGridHelper(STAR_SCALE * 0.82, 12, 6, 64, 0x1b2f4a, 0x101d2f);
             grid.material.transparent = true;
             grid.material.opacity = 0.5;
+            grid.renderOrder = 5;
             scene.add(grid);
             gridHelper = grid;
         }
@@ -3354,6 +3410,7 @@
                 buildConstellationLabels();
                 buildPlanets();
                 buildOrbits();
+                buildHorizonPlane();
                 buildCompass();
                 progress(45, '하늘을 계산하는 중…');
                 rebuildSky();
