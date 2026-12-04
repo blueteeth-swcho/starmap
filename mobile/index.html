@@ -292,6 +292,233 @@
             box-shadow: 0 0 12px rgba(90, 150, 255, 0.28);
         }
 
+        /* ---------- 하단 가로 스크롤: 별자리·은하 탐색 목록 ---------- */
+        #targetScroll {
+            pointer-events: auto;
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding: 1px 0;
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+        }
+
+        #targetScroll::-webkit-scrollbar {
+            display: none;
+            width: 0;
+            height: 0;
+        }
+
+        .target-chip {
+            flex: 0 0 auto;
+            max-width: 54vw;
+            pointer-events: auto;
+            border: 1px solid var(--stroke);
+            background: rgba(255, 255, 255, 0.05);
+            color: rgba(222, 234, 252, 0.92);
+            font-size: 11.5px;
+            line-height: 1;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-family: inherit;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: background 0.18s, border-color 0.18s, color 0.18s, box-shadow 0.18s, transform 0.12s;
+        }
+
+        /* 은하는 별자리와 살짝 다른 색(청보라)으로 구분 */
+        .target-chip.gal {
+            color: #c9d6ff;
+            border-color: rgba(150, 180, 255, 0.30);
+            background: rgba(86, 108, 190, 0.20);
+        }
+
+        .target-chip:active {
+            transform: scale(0.97);
+        }
+
+        .target-chip.on {
+            background: linear-gradient(160deg, rgba(255, 220, 130, 0.36), rgba(186, 142, 58, 0.28));
+            border-color: rgba(255, 233, 138, 0.62);
+            color: #ffe98a;
+            box-shadow: 0 0 12px rgba(255, 212, 110, 0.32);
+        }
+
+        /* ---------- 실시간 방향 화살표 · 타겟 링 (탐색) ---------- */
+        #finder {
+            position: absolute;
+            inset: 0;
+            z-index: 30;
+            pointer-events: none;
+            overflow: hidden;
+            display: none;
+        }
+
+        #finder.show {
+            display: block;
+        }
+
+        #finderArrow,
+        #finderRing {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 0;
+            height: 0;
+            opacity: 0;
+            transition: opacity 0.22s ease;
+            will-change: transform;
+        }
+
+        #finderArrow.show,
+        #finderRing.show {
+            opacity: 1;
+        }
+
+        #finderArrow .fa-puck {
+            position: absolute;
+            left: -25px;
+            top: -25px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            pointer-events: auto;
+            border: 1px solid rgba(255, 222, 140, 0.46);
+            background: radial-gradient(circle at 50% 40%, rgba(38, 50, 74, 0.90), rgba(7, 12, 22, 0.86));
+            box-shadow: 0 0 18px rgba(255, 198, 90, 0.28), inset 0 0 12px rgba(255, 210, 120, 0.12);
+            -webkit-backdrop-filter: blur(5px);
+            backdrop-filter: blur(5px);
+        }
+
+        #finderArrow .fa-puck svg {
+            width: 28px;
+            height: 28px;
+            display: block;
+            transform-origin: 50% 50%;
+            transition: transform 0.09s linear;
+            filter: drop-shadow(0 0 5px rgba(255, 205, 105, 0.75));
+        }
+
+        #finderArrow .fa-body {
+            position: absolute;
+            left: 0;
+            top: 30px;
+            transform: translateX(-50%);
+            text-align: center;
+            white-space: nowrap;
+            padding: 3px 9px;
+            border-radius: 9px;
+            background: rgba(6, 11, 20, 0.62);
+            border: 1px solid rgba(126, 172, 255, 0.14);
+            -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
+        }
+
+        #finderArrow .fa-name {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #ffe98a;
+            letter-spacing: 0.01em;
+        }
+
+        #finderArrow .fa-meta {
+            margin-top: 2px;
+            font-size: 10px;
+            color: rgba(206, 222, 246, 0.86);
+            font-variant-numeric: tabular-nums;
+        }
+
+        #finderArrow .fa-meta .below {
+            color: #ff9d7d;
+        }
+
+        #finderArrow .fa-close,
+        #finderRing .fr-close {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border-radius: 50%;
+            pointer-events: auto;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(8, 13, 24, 0.82);
+            color: #cfe1ff;
+            font-size: 11px;
+            line-height: 1;
+            display: grid;
+            place-items: center;
+            font-family: inherit;
+        }
+
+        #finderArrow .fa-close {
+            left: 26px;
+            top: -32px;
+        }
+
+        #finderRing .fr-close {
+            left: 34px;
+            top: -54px;
+        }
+
+        #finderRing .fr-circle {
+            position: absolute;
+            left: -46px;
+            top: -46px;
+            width: 92px;
+            height: 92px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 226, 138, 0.55);
+            box-shadow: 0 0 22px rgba(255, 208, 108, 0.26), inset 0 0 20px rgba(255, 208, 108, 0.13);
+            animation: ringPulse 2.4s ease-in-out infinite;
+        }
+
+        /* 과녁 네 귀퉁이 눈금 */
+        #finderRing .fr-circle::before,
+        #finderRing .fr-circle::after {
+            content: "";
+            position: absolute;
+            inset: -7px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 226, 138, 0.18);
+        }
+
+        #finderRing .fr-circle::after {
+            inset: 22px;
+            border-color: rgba(255, 226, 138, 0.30);
+        }
+
+        @keyframes ringPulse {
+            0%, 100% { transform: scale(1); opacity: 0.92; }
+            50% { transform: scale(1.07); opacity: 0.62; }
+        }
+
+        #finderRing .fr-label {
+            position: absolute;
+            left: 0;
+            top: 54px;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            padding: 3px 9px;
+            border-radius: 9px;
+            background: rgba(6, 11, 20, 0.62);
+            border: 1px solid rgba(255, 226, 138, 0.22);
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #ffe98a;
+            -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
+        }
+
         .hbtn {
             pointer-events: auto;
             flex: 1 1 0;
@@ -905,13 +1132,11 @@
     <!-- 선택한 천체 설명 카드: 시트와 분리된 반투명 오버레이 (하늘 조작을 가리지 않음) -->
     <div id="details"></div>
 
-    <!-- 하단 HUD: 위치 전환 칩 + 조작 아이콘 (컨테이너는 터치 통과, 버튼만 받음) -->
+    <!-- 하단 HUD: 별자리·은하 탐색 목록 + 조작 아이콘 (컨테이너는 터치 통과, 버튼만 받음) -->
     <div id="bottomHud" role="toolbar" aria-label="관측 조작">
         <div class="hud">
             <div class="hud-row">
-                <button class="chip active" data-place="seoul">서울</button>
-                <button class="chip" data-place="yangju">양주 광사동</button>
-                <button class="chip" id="chipGps">📍 내 위치</button>
+                <div id="targetScroll" role="group" aria-label="별자리·은하 찾기 목록"></div>
             </div>
             <div class="hud-row">
                 <button class="hbtn" id="gHome" aria-label="처음 시점" title="처음 시점">🏠</button>
@@ -921,6 +1146,29 @@
                 <button class="hbtn" id="chipOrbits" aria-label="공전 궤도" title="공전 궤도" aria-pressed="true">🪐</button>
                 <button class="hbtn" id="gAr" aria-label="AR 모드" title="AR 모드" aria-pressed="false">⌖</button>
             </div>
+        </div>
+    </div>
+
+    <!-- 탐색: 화면 밖일 때 방향 화살표 / 시야에 들어오면 타겟 링 -->
+    <div id="finder">
+        <div id="finderArrow">
+            <div class="fa-puck" role="button" aria-label="목표 방향으로 시선 이동">
+                <svg viewBox="0 0 48 48" fill="none" stroke="#ffe98a" stroke-width="4"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 24 H40" />
+                    <path d="M27 11 L40 24 L27 37" />
+                </svg>
+            </div>
+            <div class="fa-body">
+                <div class="fa-name">—</div>
+                <div class="fa-meta">—</div>
+            </div>
+            <button class="fa-close" aria-label="탐색 닫기">✕</button>
+        </div>
+        <div id="finderRing">
+            <div class="fr-circle"></div>
+            <div class="fr-label">—</div>
+            <button class="fr-close" aria-label="탐색 닫기">✕</button>
         </div>
     </div>
 
@@ -2967,6 +3215,7 @@
         }
 
         canvas.addEventListener('pointerdown', (e) => {
+            fly.active = false;
             canvas.setPointerCapture?.(e.pointerId);
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             if (pointers.size === 1) {
@@ -3457,7 +3706,7 @@
             rotateBtn.setAttribute('aria-pressed', state.autoRotate ? 'true' : 'false');
         });
 
-        // 위치 설정
+        // 위치 설정 (하단 위치 칩은 없어졌지만 자동 위치·시점용으로 함수는 남겨 둠)
         function setPlace(key) {
             const p = PLACES[key];
             if (!p) return;
@@ -3467,22 +3716,10 @@
             state.placeKey = key;
             state.gps = false;
             saveLocation();
-            markPlaceChips(key);
             rebuildSky();
             updateInfo();
             toast(p.name + ' 기준으로 하늘을 다시 계산했어요.');
         }
-
-        function markPlaceChips(key) {
-            document.querySelectorAll('[data-place]').forEach(b => {
-                b.classList.toggle('active', b.dataset.place === key);
-            });
-            document.getElementById('chipGps').classList.toggle('active', key === 'gps');
-        }
-
-        document.querySelectorAll('[data-place]').forEach(btn => {
-            btn.addEventListener('click', () => setPlace(btn.dataset.place));
-        });
 
         function useGps(silent) {
             if (!navigator.geolocation) {
@@ -3498,7 +3735,6 @@
                     state.placeKey = 'gps';
                     state.gps = true;
                     saveLocation();
-                    markPlaceChips('gps');
                     rebuildSky();
                     updateInfo();
                     if (!silent) toast('현재 위치로 맞췄어요. (' + state.lat.toFixed(3) + ', ' + state.lon.toFixed(3) + ')');
@@ -3514,9 +3750,8 @@
             );
         }
 
-        // 부팅 직후에도 useGps(true) 로 현재 위치를 한 번 조용히 갱신하고(silent),
-        // 사용자가 버튼을 누르면 toast 안내와 함께 다시 요청합니다.
-        document.getElementById('chipGps').addEventListener('click', () => useGps(false));
+        // 부팅 직후에도 useGps(true) 로 현재 위치를 한 번 조용히 갱신합니다.
+        // (하단 '내 위치' 버튼은 없어졌고, 위치는 앱이 열릴 때 자동으로 잡습니다.)
 
         // 공전 궤도 표시 토글 (기본값 ON)
         const chipOrbits = document.getElementById('chipOrbits');
@@ -3568,10 +3803,282 @@
         setInterval(updateInfo, 1000);
 
         // =========================================================================
+        //  10b. 별자리·은하 탐색 목록 + 실시간 방향 화살표(Finder)
+        // =========================================================================
+        //  하단 가로 스크롤 목록에서 별자리(한글 가나다순)·은하를 고르면, 현재 카메라
+        //  시선(AR 자이로 / 터치 드래그 모두)을 기준으로 목표의 3D 방향을 매 프레임
+        //  계산합니다. 목표가 화면 밖이면 가장자리 안쪽에 방향 화살표를,
+        //  시야 안(중심 15° 이내)으로 들어오면 목표 위에 은은한 타깃 링을 띄웁니다.
+
+        // 은하는 데이터에 영문명만 있어 앱에서 보여 줄 한글 이름을 둡니다.
+        const GALAXY_KO = {
+            'Large Magellanic Cloud': '대마젤란 은하',
+            'Small Magellanic Cloud': '소마젤란 은하',
+            'Andromeda Galaxy': '안드로메다 은하',
+            'Triangulum Galaxy': '삼각형자리 은하'
+        };
+
+        const KO_COLLATOR = new Intl.Collator('ko');
+        const targetItems = [];                 // { kind, key?, obj?, ko, el }
+        const targetScroll = document.getElementById('targetScroll');
+
+        const finderEl = document.getElementById('finder');
+        const finderArrowEl = document.getElementById('finderArrow');
+        const finderRingEl = document.getElementById('finderRing');
+        const finderArrowSvg = finderArrowEl ? finderArrowEl.querySelector('svg') : null;
+        const finderArrowName = finderArrowEl ? finderArrowEl.querySelector('.fa-name') : null;
+        const finderArrowMeta = finderArrowEl ? finderArrowEl.querySelector('.fa-meta') : null;
+        const finderRingLabel = finderRingEl ? finderRingEl.querySelector('.fr-label') : null;
+
+        const finder = {
+            item: null,
+            mode: '',          // 'arrow' | 'ring' | ''
+            ringOn: false,     // 링(발견) 상태인지 — 15° 진입 / 21° 이탈 히스테리시스
+            last: null         // 진단용 마지막 계산값
+        };
+
+        const ARROW_GLYPHS = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'];
+        const ARROW_WORDS = ['오른쪽', '오른쪽 위', '위쪽', '왼쪽 위', '왼쪽', '왼쪽 아래', '아래쪽', '오른쪽 아래'];
+
+        function buildTargetScroll() {
+            if (!targetScroll) return;
+            targetScroll.innerHTML = '';
+            targetItems.length = 0;
+
+            const gals = galaxyObjects
+                .map((obj) => ({ obj, ko: GALAXY_KO[obj.userData.name] || obj.userData.name }))
+                .sort((a, b) => KO_COLLATOR.compare(a.ko, b.ko));
+            const consts = constellations
+                .map((c) => ({ key: c.key, ko: (CONSTELLATION_INFO[c.key] || {}).ko || c.key }))
+                .sort((a, b) => KO_COLLATOR.compare(a.ko, b.ko));
+
+            const add = (item) => {
+                const el = document.createElement('button');
+                el.type = 'button';
+                el.className = 'target-chip' + (item.kind === 'galaxy' ? ' gal' : '');
+                el.dataset.kind = item.kind;
+                if (item.key) el.dataset.key = item.key;
+                el.textContent = (item.kind === 'galaxy' ? '🌌 ' : '') + item.ko;
+                el.setAttribute('aria-pressed', 'false');
+                el.addEventListener('click', () => toggleTarget(item));
+                targetScroll.appendChild(el);
+                item.el = el;
+                targetItems.push(item);
+            };
+
+            gals.forEach((g) => add({ kind: 'galaxy', obj: g.obj, ko: g.ko }));
+            consts.forEach((c) => add({ kind: 'constellation', key: c.key, ko: c.ko }));
+        }
+
+        function toggleTarget(item) {
+            if (finder.item === item) { closeFinder(); return; }
+            setFinderTarget(item);
+        }
+
+        function setFinderTarget(item) {
+            finder.item = item;
+            finder.mode = '';
+            finder.ringOn = false;
+            targetItems.forEach((t) => {
+                const on = t === item;
+                t.el.classList.toggle('on', on);
+                t.el.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            // 목록에서 고른 칩이 보이도록 가로 스크롤을 그쪽으로 부드럽게 옮깁니다.
+            if (item.el && item.el.scrollIntoView) {
+                try { item.el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) { }
+            }
+            finderEl.classList.add('show');
+            updateFinder(true);
+        }
+
+        function closeFinder() {
+            finder.item = null;
+            finder.mode = '';
+            finder.ringOn = false;
+            finder.last = null;
+            targetItems.forEach((t) => {
+                t.el.classList.remove('on');
+                t.el.setAttribute('aria-pressed', 'false');
+            });
+            if (finderEl) finderEl.classList.remove('show');
+            if (finderArrowEl) finderArrowEl.classList.remove('show');
+            if (finderRingEl) finderRingEl.classList.remove('show');
+        }
+
+        const _fTgt = new THREE.Vector3();
+        const _fDir = new THREE.Vector3();
+        const _fFwd = new THREE.Vector3();
+        const _fProj = new THREE.Vector3();
+
+        function finderTargetVector(item, out) {
+            if (!item) return null;
+            if (item.kind === 'constellation') {
+                const c = constellations.find((x) => x.key === item.key);
+                if (!c || c.world.lengthSq() < 1) return null;
+                return out.copy(c.world);
+            }
+            if (item.kind === 'galaxy' && item.obj) return out.copy(item.obj.position);
+            return null;
+        }
+
+        // 목표가 시야에 들어왔을 때: 기존 선택/강조 + 설명 카드를 그대로 연동합니다.
+        function finderFocus() {
+            const item = finder.item;
+            if (!item) return;
+            if (item.kind === 'constellation') {
+                if (!(state.selected && state.selected.type === 'constellation' && state.selected.key === item.key)) {
+                    selectConstellation(item.key);
+                }
+            } else if (item.kind === 'galaxy' && item.obj) {
+                if (state.selected !== item.obj) selectObject(item.obj);
+            }
+        }
+
+        function updateFinder(force) {
+            if (!finder.item || !finderEl) return;
+            const tgt = finderTargetVector(finder.item, _fTgt);
+            if (!tgt || tgt.lengthSq() < 1) return;
+            const t = _fDir.copy(tgt).normalize();
+
+            camera.updateMatrixWorld();
+            camera.getWorldDirection(_fFwd);
+
+            // 시선과 목표 사이 각거리
+            const sep = Math.acos(clamp(_fFwd.dot(t), -1, 1)) * R2D;
+
+            let azT = Math.atan2(t.x, -t.z) * R2D; if (azT < 0) azT += 360;
+            const altT = Math.asin(clamp(t.y, -1, 1)) * R2D;
+            let azC = Math.atan2(_fFwd.x, -_fFwd.z) * R2D; if (azC < 0) azC += 360;
+            const altC = Math.asin(clamp(_fFwd.y, -1, 1)) * R2D;
+
+            const dAz = ((azT - azC + 540) % 360) - 180;   // -180 … +180
+            const dAlt = altT - altC;
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const top = Math.max(88, edgeBounds.top);
+            let bottom = Math.min(h - 92, edgeBounds.bottom);
+            // 설명 카드가 떠 있으면 화살표가 카드 뒤로 숭지 않게 카드 위까지만 쓴다.
+            if (detailsEl && detailsEl.classList.contains('show')) {
+                const dr = detailsEl.getBoundingClientRect();
+                if (dr.height > 40 && dr.top - 16 > top + 150) bottom = Math.min(bottom, dr.top - 16);
+            }
+            const cy = (top + bottom) / 2;
+
+            // 3D 목표를 화면에 투영 (시야 안 판정 + 링 위치)
+            let sx = NaN, sy = NaN, onScreen = false;
+            const inFront = _fFwd.dot(t) > 0.02;
+            if (inFront) {
+                _fProj.copy(t).multiplyScalar(STAR_SCALE * 0.9).project(camera);
+                if (isFinite(_fProj.x) && isFinite(_fProj.y) && _fProj.z <= 1) {
+                    sx = (_fProj.x * 0.5 + 0.5) * w;
+                    sy = (-_fProj.y * 0.5 + 0.5) * h;
+                    onScreen = sx > 18 && sx < w - 18 && sy > top - 18 && sy < bottom + 18;
+                }
+            }
+
+            // 화살표 → 링 전환 (들어올 때 15°, 나갈 때 21°)
+            const ringLimit = finder.mode === 'ring' ? 21 : 15;
+            const ring = onScreen && sep <= ringLimit;
+            if (ring && !finder.ringOn) {
+                finder.ringOn = true;
+                finderFocus();
+            } else if (!ring) {
+                finder.ringOn = false;
+            }
+            finder.mode = ring ? 'ring' : 'arrow';
+
+            // 방향(0°=오른쪽, 90°=위) — 시선을 돌려야 하는 쪽
+            const theta = Math.atan2(dAlt, dAz * Math.cos(altC * D2R)) * R2D;
+            finder.last = { sep, dAz, dAlt, altT, azT, theta, sx, sy, ring, onScreen };
+
+            if (ring) {
+                if (finderArrowEl) finderArrowEl.classList.remove('show');
+                if (finderRingEl) {
+                    finderRingEl.classList.add('show');
+                    finderRingEl.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)';
+                }
+                if (finderRingLabel) {
+                    const label = finder.item.ko;
+                    if (finderRingLabel.textContent !== label) finderRingLabel.textContent = label;
+                }
+                return;
+            }
+
+            // 화면 안쪽 안전 반경에 방향 화살표 배치
+            const rx = Math.max(46, w / 2 - 76);
+            const ry = Math.max(46, (bottom - top) / 2 - 62);
+            let ax = w / 2 + Math.cos(theta * D2R) * rx;
+            let ay = cy - Math.sin(theta * D2R) * ry;
+            ax = clamp(ax, 78, w - 78);
+            ay = clamp(ay, top + 42, bottom - 48);
+
+            if (finderRingEl) finderRingEl.classList.remove('show');
+            if (finderArrowEl) {
+                finderArrowEl.classList.add('show');
+                if (force || !finderArrowEl.__pos || finderArrowEl.__pos[0] !== Math.round(ax) || finderArrowEl.__pos[1] !== Math.round(ay)) {
+                    finderArrowEl.__pos = [Math.round(ax), Math.round(ay)];
+                    finderArrowEl.style.transform = 'translate(' + ax.toFixed(1) + 'px,' + ay.toFixed(1) + 'px)';
+                }
+            }
+            if (finderArrowSvg) {
+                const rot = 'rotate(' + (-theta).toFixed(1) + 'deg)';
+                if (finderArrowSvg.__rot !== rot) {
+                    finderArrowSvg.__rot = rot;
+                    finderArrowSvg.style.transform = rot;
+                }
+            }
+
+            const k = ((Math.round(theta / 45) % 8) + 8) % 8;
+            const nameText = finder.item.ko;
+            const below = altT < -0.5;
+            const metaText = Math.round(sep) + '° · ' + ARROW_GLYPHS[k] + ' ' + ARROW_WORDS[k] + (below ? ' · (지평선 아래)' : '');
+            if (finderArrowName && finderArrowName.textContent !== nameText) finderArrowName.textContent = nameText;
+            if (finderArrowMeta && finderArrowMeta.textContent !== metaText) finderArrowMeta.textContent = metaText;
+        }
+
+        // 화살표 배지를 누르면 그쪽으로 시선을 부드럽게 이동 (일반 터치 모드)
+        const fly = { active: false, t0: 0, dur: 560, fromYaw: 0, fromPitch: 0, dYaw: 0, dPitch: 0 };
+
+        function flyToFinderTarget() {
+            if (!finder.item) return;
+            if (state.ar) {
+                toast('AR 모드에서는 폰을 목표 쪽으로 돌려 보세요.');
+                return;
+            }
+            const tgt = finderTargetVector(finder.item, _fTgt);
+            if (!tgt) return;
+            const t = tgt.clone().normalize();
+            let az = Math.atan2(t.x, -t.z) * R2D; if (az < 0) az += 360;
+            const alt = Math.asin(clamp(t.y, -1, 1)) * R2D;
+            fly.fromYaw = state.yaw;
+            fly.fromPitch = state.pitch;
+            fly.dYaw = ((az - state.yaw + 540) % 360) - 180;
+            fly.dPitch = clamp(alt, -84, 86) - state.pitch;
+            fly.t0 = performance.now();
+            fly.dur = clamp(420 + Math.abs(fly.dYaw) * 3.4, 460, 980);
+            fly.active = true;
+            vx = vy = 0;
+        }
+
+        if (finderArrowEl) {
+            const puck = finderArrowEl.querySelector('.fa-puck');
+            if (puck) puck.addEventListener('click', flyToFinderTarget);
+            const closeBtn = finderArrowEl.querySelector('.fa-close');
+            if (closeBtn) closeBtn.addEventListener('click', closeFinder);
+        }
+        if (finderRingEl) {
+            const closeBtn = finderRingEl.querySelector('.fr-close');
+            if (closeBtn) closeBtn.addEventListener('click', closeFinder);
+        }
+
+        // =========================================================================
         //  11. 렌더 루프
         // =========================================================================
         const clock = new THREE.Clock();
         let arReadoutTick = 0;
+        let finderTick = 0;
 
         function animate() {
             requestAnimationFrame(animate);
@@ -3590,14 +4097,33 @@
                         '방위 ' + az.toFixed(0) + '° · 고도 ' + alt.toFixed(0) + '°';
                 }
             } else {
-                if (state.autoRotate && pointers.size === 0) state.yaw += 4.5 * dt;
-                if (pointers.size === 0 && (Math.abs(vx) > 0.001 || Math.abs(vy) > 0.001)) {
+                if (fly.active && pointers.size === 0) {
+                    const k = clamp((performance.now() - fly.t0) / fly.dur, 0, 1);
+                    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+                    state.yaw = fly.fromYaw + fly.dYaw * e;
+                    state.pitch = clamp(fly.fromPitch + fly.dPitch * e, -84, 86);
+                    if (k >= 1) {
+                        fly.active = false;
+                        state.yaw = ((state.yaw % 360) + 360) % 360;
+                    }
+                }
+                if (state.autoRotate && pointers.size === 0 && !fly.active) state.yaw += 4.5 * dt;
+                if (pointers.size === 0 && !fly.active && (Math.abs(vx) > 0.001 || Math.abs(vy) > 0.001)) {
                     state.yaw += vx;
                     state.pitch = clamp(state.pitch + vy, -84, 86);
                     vx *= 0.90;
                     vy *= 0.90;
                 }
                 applyCameraOrientation();
+            }
+
+            // 탐색: 선택한 별자리·은하 방향 화살표 / 타겟 링 (약 20fps)
+            if (finder.item) {
+                finderTick += dt;
+                if (finderTick > 0.05) {
+                    finderTick = 0;
+                    updateFinder(false);
+                }
             }
 
             // 선택된 천체 부드러운 맥동
@@ -3656,7 +4182,6 @@
             try {
                 // 저장된 마지막 위치 복원 (값이 없으면 기본 서울)
                 loadSavedLocation();
-                markPlaceChips(state.placeKey || 'seoul');
 
                 progress(12, '별자리 데이터를 준비하는 중…');
                 buildBackgroundStars();
@@ -3683,6 +4208,9 @@
                     else errors.push('texture-missing: ' + name);
                 }));
                 buildGalaxies(loaded);
+
+                // 하단 가로 스크롤 목록(은하 + 별자리 가나다순) 구성
+                buildTargetScroll();
 
                 progress(88, '마무리 중…');
                 rebuildSky();
@@ -3765,6 +4293,51 @@
                 return { az, alt, ra: c.ra, dec: c.dec };
             },
             selectConstellation,
+            targets: () => targetItems.map((t) => ({
+                ko: t.ko,
+                kind: t.kind,
+                key: t.key || (t.obj && t.obj.userData.name) || null,
+                text: t.el.textContent,
+                on: t.el.classList.contains('on')
+            })),
+            targetScrollBox: () => ({
+                clientWidth: targetScroll ? targetScroll.clientWidth : 0,
+                scrollWidth: targetScroll ? targetScroll.scrollWidth : 0,
+                scrollLeft: targetScroll ? Math.round(targetScroll.scrollLeft) : 0,
+                overflowX: targetScroll ? getComputedStyle(targetScroll).overflowX : null
+            }),
+            selectTarget: (name) => {
+                const it = targetItems.find((t) => t.ko === name || (t.obj && t.obj.userData.name === name));
+                if (!it) return null;
+                if (finder.item === it) return it.ko;
+                setFinderTarget(it);
+                return it.ko;
+            },
+            clearTarget: () => { closeFinder(); return true; },
+            finder: () => ({
+                ko: finder.item ? finder.item.ko : null,
+                kind: finder.item ? finder.item.kind : null,
+                mode: finder.mode,
+                ringOn: finder.ringOn,
+                shown: !!(finderEl && finderEl.classList.contains('show')),
+                arrowShown: !!(finderArrowEl && finderArrowEl.classList.contains('show')),
+                ringShown: !!(finderRingEl && finderRingEl.classList.contains('show')),
+                arrowName: finderArrowName ? finderArrowName.textContent : null,
+                arrowMeta: finderArrowMeta ? finderArrowMeta.textContent : null,
+                arrowTransform: finderArrowEl ? finderArrowEl.style.transform : null,
+                arrowRotate: finderArrowSvg ? finderArrowSvg.style.transform : null,
+                ringLabel: finderRingLabel ? finderRingLabel.textContent : null,
+                ringTransform: finderRingEl ? finderRingEl.style.transform : null,
+                calc: finder.last
+            }),
+            finderTarget: () => {
+                if (!finder.item) return null;
+                const tgt = finderTargetVector(finder.item, new THREE.Vector3());
+                if (!tgt) return null;
+                const t = tgt.clone().normalize();
+                let az = Math.atan2(t.x, -t.z) * R2D; if (az < 0) az += 360;
+                return { az: +az.toFixed(2), alt: +(Math.asin(clamp(t.y, -1, 1)) * R2D).toFixed(2) };
+            },
             orbits: () => ({
                 enabled: orbits.enabled,
                 visible: !!(orbits.group && orbits.group.visible),
@@ -3851,6 +4424,7 @@
                 now: nowLabel ? nowLabel.textContent : null,
                 places: Array.from(document.querySelectorAll('#bottomHud [data-place], #chipGps'))
                     .map((b) => ({ id: b.id || b.dataset.place, text: b.textContent.trim(), active: b.classList.contains('active') })),
+                targetCount: targetItems.length,
                 buttons: Array.from(document.querySelectorAll('#bottomHud .hbtn'))
                     .map((b) => ({ id: b.id, text: b.textContent.trim(), on: b.classList.contains('on') || b.classList.contains('active') })),
                 hudHeight: bottomHud ? Math.round(bottomHud.getBoundingClientRect().height) : 0,
