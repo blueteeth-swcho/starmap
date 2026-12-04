@@ -78,7 +78,7 @@
         }
 
         /* ---------- 상단 바 ---------- */
-        #top {
+        #topBar {
             position: absolute;
             top: 0;
             left: 0;
@@ -92,14 +92,14 @@
             background: linear-gradient(180deg, rgba(0, 2, 6, 0.78) 0%, rgba(0, 2, 6, 0.35) 55%, rgba(0, 0, 0, 0) 100%);
         }
 
-        #top .brand {
+        #topBar .brand {
             display: flex;
             align-items: center;
             gap: 9px;
             min-width: 0;
         }
 
-        #top .mark {
+        #topBar .mark {
             width: 26px;
             height: 26px;
             border-radius: 50%;
@@ -108,14 +108,14 @@
             flex: none;
         }
 
-        #top .t1 {
+        #topBar .t1 {
             font-size: 14px;
             font-weight: 700;
             letter-spacing: 0.04em;
             line-height: 1.15;
         }
 
-        #top .t2 {
+        #topBar .t2 {
             font-size: 10.5px;
             color: var(--muted);
             letter-spacing: 0.01em;
@@ -124,6 +124,22 @@
             overflow: hidden;
             text-overflow: ellipsis;
             max-width: 46vw;
+        }
+
+        #topBar .brandText {
+            min-width: 0;
+        }
+
+        #topBar .t3 {
+            font-size: 10px;
+            color: rgba(176, 196, 226, 0.62);
+            letter-spacing: 0.02em;
+            margin-top: 3px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 60vw;
         }
 
         .grow {
@@ -161,7 +177,7 @@
 
         #arReadout {
             position: absolute;
-            top: calc(var(--sat) + 52px);
+            top: calc(var(--sat) + 84px);
             left: 50%;
             transform: translateX(-50%) translateY(-6px);
             z-index: 29;
@@ -209,197 +225,96 @@
             margin-bottom: 8px;
         }
 
-        /* ---------- 하단 시트 ---------- */
-        #sheet {
+        /* ---------- 하단 HUD (반투명 유리 알약) ---------- */
+        #bottomHud {
             position: absolute;
             left: 0;
             right: 0;
-            bottom: 0;
-            z-index: 30;
-            background: linear-gradient(180deg, rgba(8, 14, 26, 0.93) 0%, rgba(4, 7, 14, 0.98) 100%);
-            -webkit-backdrop-filter: blur(22px) saturate(150%);
-            backdrop-filter: blur(22px) saturate(150%);
-            border-top: 1px solid var(--stroke);
-            border-radius: 20px 20px 0 0;
-            box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
-            transform: translateY(calc(100% - 62px - var(--sab)));
-            transition: transform 0.36s cubic-bezier(0.22, 0.85, 0.22, 1);
-            padding-bottom: var(--sab);
-            will-change: transform;
-            max-height: 82vh;
+            bottom: calc(var(--sab) + 8px);
+            z-index: 32;
+            padding: 0 10px;
             display: flex;
-            flex-direction: column;
-            touch-action: none;
-        }
-
-        #sheet.open {
-            transform: translateY(0);
-        }
-
-        #sheet.dragging {
-            transition: none;
-        }
-
-        #handle {
-            flex: none;
-            height: 62px;
-            padding: 6px 16px 8px;
-            display: flex;
-            flex-direction: column;
             justify-content: center;
-            gap: 5px;
-            cursor: pointer;
+            pointer-events: none;
         }
 
-        #handle .bar {
-            width: 38px;
-            height: 4px;
-            border-radius: 4px;
-            background: rgba(170, 200, 255, 0.35);
-            margin: 0 auto 2px;
+        #bottomHud .hud {
+            width: 100%;
+            max-width: 430px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding: 8px 9px 9px;
+            border-radius: 20px;
+            border: 1px solid rgba(126, 172, 255, 0.20);
+            background: linear-gradient(180deg, rgba(10, 17, 30, 0.55) 0%, rgba(3, 7, 14, 0.72) 100%);
+            -webkit-backdrop-filter: blur(15px) saturate(150%);
+            backdrop-filter: blur(15px) saturate(150%);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+            pointer-events: none;
         }
 
-        #summary {
+        .hud-row {
             display: flex;
             align-items: center;
-            gap: 8px;
-            font-size: 11.5px;
-            color: var(--muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        #summary .live {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #64d49a;
-            box-shadow: 0 0 8px #64d49a;
-            flex: none;
-        }
-
-        #summary b {
-            color: var(--text);
-            font-weight: 600;
-        }
-
-        #summary .chev {
-            margin-left: auto;
-            font-size: 12px;
-            color: var(--muted);
-            transition: transform 0.3s;
-        }
-
-        #sheet.open #summary .chev {
-            transform: rotate(180deg);
-        }
-
-        #sheetBody {
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            padding: 0 16px 20px;
-            touch-action: pan-y;
-        }
-
-        .section-title {
-            font-size: 10px;
-            letter-spacing: 0.12em;
-            color: #6f83a0;
-            text-transform: uppercase;
-            margin: 6px 0 8px;
-        }
-
-        .rows {
-            display: grid;
-            gap: 1px;
-            background: rgba(126, 172, 255, 0.08);
-            border: 1px solid rgba(126, 172, 255, 0.10);
-            border-radius: 14px;
-            overflow: hidden;
-            margin-bottom: 14px;
-        }
-
-        .row {
-            display: flex;
-            align-items: baseline;
-            gap: 10px;
-            padding: 10px 13px;
-            background: rgba(255, 255, 255, 0.017);
-            font-size: 12.5px;
-        }
-
-        .row .k {
-            color: var(--muted);
-            flex: none;
-            width: 52px;
-            font-size: 11.5px;
-        }
-
-        .row .v {
-            color: var(--text);
-            font-variant-numeric: tabular-nums;
-            flex: 1 1 auto;
+            gap: 6px;
             min-width: 0;
         }
 
-        .chips {
-            display: flex;
-            gap: 7px;
-            flex-wrap: wrap;
-            margin: -4px 0 14px;
-        }
-
         .chip {
+            pointer-events: auto;
+            flex: 1 1 0;
+            min-width: 0;
             border: 1px solid var(--stroke);
-            background: rgba(255, 255, 255, 0.045);
+            background: rgba(255, 255, 255, 0.05);
             color: var(--text);
             font-size: 11.5px;
-            padding: 7px 12px;
+            padding: 7px 6px;
             border-radius: 999px;
             font-family: inherit;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: background 0.18s, border-color 0.18s, transform 0.12s;
+        }
+
+        .chip:active {
+            transform: scale(0.97);
         }
 
         .chip.active {
-            background: linear-gradient(160deg, rgba(96, 150, 255, 0.5), rgba(50, 90, 180, 0.35));
+            background: linear-gradient(160deg, rgba(96, 150, 255, 0.52), rgba(50, 90, 180, 0.40));
             border-color: var(--stroke-strong);
+            box-shadow: 0 0 12px rgba(90, 150, 255, 0.28);
         }
 
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            margin-bottom: 16px;
-        }
-
-        .gbtn {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 5px;
-            padding: 11px 4px 9px;
-            border-radius: 14px;
-            border: 1px solid var(--stroke);
-            background: rgba(255, 255, 255, 0.035);
+        .hbtn {
+            pointer-events: auto;
+            flex: 1 1 0;
+            min-width: 0;
+            height: 34px;
+            border-radius: 11px;
+            border: 1px solid rgba(126, 172, 255, 0.16);
+            background: rgba(255, 255, 255, 0.045);
             color: var(--text);
-            font-family: inherit;
-            font-size: 10.5px;
-            transition: background 0.15s, border-color 0.15s, transform 0.1s;
-        }
-
-        .gbtn:active {
-            transform: scale(0.97);
-            background: rgba(255, 255, 255, 0.09);
-        }
-
-        .gbtn .ic {
-            font-size: 17px;
+            font-size: 15px;
             line-height: 1;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            font-family: inherit;
+            transition: background 0.18s, border-color 0.18s, transform 0.12s;
         }
 
-        .gbtn.on {
-            background: linear-gradient(160deg, rgba(96, 150, 255, 0.5), rgba(50, 90, 180, 0.35));
+        .hbtn:active {
+            transform: scale(0.94);
+        }
+
+        .hbtn.on,
+        .hbtn.active {
+            background: linear-gradient(160deg, rgba(96, 150, 255, 0.55), rgba(50, 90, 180, 0.42));
             border-color: var(--stroke-strong);
+            box-shadow: 0 0 14px rgba(90, 150, 255, 0.38);
         }
 
         /* ---------- 상세 카드 (하늘 위에 뜨는 반투명 오버레이) ---------- */
@@ -407,8 +322,8 @@
             position: absolute;
             left: 10px;
             right: 10px;
-            bottom: calc(62px + var(--sab) + 12px);
-            z-index: 26;
+            bottom: calc(var(--hud-h, 104px) + var(--sab) + 10px);
+            z-index: 28;
             display: none;
             pointer-events: none;
         }
@@ -711,7 +626,7 @@
         #toast {
             position: absolute;
             left: 50%;
-            top: calc(var(--sat) + 96px);
+            top: calc(var(--sat) + 108px);
             transform: translate(-50%, -8px);
             z-index: 45;
             max-width: 84vw;
@@ -846,25 +761,9 @@
         }
 
         /* 작은 화면(가로 모드 포함) */
-        @media (max-height: 480px) {
-            #sheet {
-                max-height: 88vh;
-            }
-
+        @media (max-height: 520px) {
             #details .card {
-                max-height: 50vh;
-            }
-
-            .grid {
-                grid-template-columns: repeat(6, 1fr);
-            }
-
-            .gbtn {
-                padding: 8px 2px 6px;
-            }
-
-            .gbtn .ic {
-                font-size: 15px;
+                max-height: 44vh;
             }
         }
     </style>
@@ -875,17 +774,15 @@
     <div id="labels"></div>
     <div id="constLabels"></div>
 
-    <header id="top">
+    <header id="topBar">
         <div class="brand">
             <div class="mark"></div>
-            <div>
+            <div class="brandText">
                 <div class="t1">별지도</div>
                 <div class="t2" id="locLabel">서울 · 37.57°N 126.98°E</div>
+                <div class="t3" id="nowLabel">----.--.-- -- · --:--:--</div>
             </div>
         </div>
-        <div class="grow"></div>
-        <button class="icon-btn" id="btnAr" aria-label="자이로 AR 모드" title="자이로 AR 모드">⌖</button>
-        <button class="icon-btn" id="btnMenu" aria-label="관측 정보 열기" title="관측 정보">☰</button>
     </header>
 
     <div id="arReadout">방위 --° · 고도 --°</div>
@@ -896,54 +793,27 @@
         <span style="font-size:11px;opacity:.75">좌우로 밀면 방위를 미세 조정할 수 있어요</span>
     </div>
 
-    <section id="sheet" aria-label="관측 정보">
-        <div id="handle">
-            <div class="bar"></div>
-            <div id="summary">
-                <span class="live"></span>
-                <span>관측 정보 · <b id="sumTime">--:--</b> · <span id="sumPlace">서울</span></span>
-                <span class="chev">︿</span>
-            </div>
-        </div>
-        <div id="sheetBody">
-            <div class="section-title">관측 지점</div>
-            <div class="rows">
-                <div class="row"><span class="k">위치</span><span class="v" id="locText">서울</span></div>
-                <div class="row"><span class="k">좌표</span><span class="v" id="coordText">37.57°N 126.98°E</span></div>
-                <div class="row"><span class="k">시각</span><span class="v" id="timeText">--:--:--</span></div>
-                <div class="row"><span class="k">날짜</span><span class="v" id="dateText">-</span></div>
-            </div>
-            <div class="chips">
-                <button class="chip" data-place="seoul">서울</button>
+    <!-- 선택한 천체 설명 카드: 시트와 분리된 반투명 오버레이 (하늘 조작을 가리지 않음) -->
+    <div id="details"></div>
+
+    <!-- 하단 HUD: 위치 전환 칩 + 조작 아이콘 (컨테이너는 터치 통과, 버튼만 받음) -->
+    <div id="bottomHud" role="toolbar" aria-label="관측 조작">
+        <div class="hud">
+            <div class="hud-row">
+                <button class="chip active" data-place="seoul">서울</button>
                 <button class="chip" data-place="yangju">양주 광사동</button>
                 <button class="chip" id="chipGps">📍 내 위치</button>
             </div>
-
-            <div class="section-title">보기 · 조작</div>
-            <div class="grid">
-                <button class="gbtn" id="gHome"><span class="ic">🏠</span>처음 시점</button>
-                <button class="gbtn" id="gZoomIn"><span class="ic">➕</span>확대</button>
-                <button class="gbtn" id="gZoomOut"><span class="ic">➖</span>축소</button>
-                <button class="gbtn" id="gRotate"><span class="ic">🔄</span>자전</button>
-                <button class="gbtn" id="gAr"><span class="ic">🧭</span>AR 모드</button>
-                <button class="gbtn" id="gGps"><span class="ic">📍</span>위치 갱신</button>
+            <div class="hud-row">
+                <button class="hbtn" id="gHome" aria-label="처음 시점" title="처음 시점">🏠</button>
+                <button class="hbtn" id="gZoomIn" aria-label="확대" title="확대">➕</button>
+                <button class="hbtn" id="gZoomOut" aria-label="축소" title="축소">➖</button>
+                <button class="hbtn" id="gRotate" aria-label="자전" title="자전" aria-pressed="false">🔄</button>
+                <button class="hbtn" id="chipOrbits" aria-label="공전 궤도" title="공전 궤도" aria-pressed="true">🪐</button>
+                <button class="hbtn" id="gAr" aria-label="AR 모드" title="AR 모드" aria-pressed="false">⌖</button>
             </div>
-
-            <div class="section-title">하늘에 그리기</div>
-            <div class="chips">
-                <button class="chip active" id="chipOrbits" aria-pressed="true">🪐 공전 궤도</button>
-            </div>
-
-            <p class="hint">
-                한 손가락으로 <b>돌리고</b>, 두 손가락으로 <b>확대</b>, 별을 <b>톡</b> 누르면 자세히 보여요.<br>
-                화면 가운데 올려 둔 <b>별자리 이름</b>을 누르면 그 별자리 별들이 밝아지고 설명이 뜹니다.<br>
-                아이폰 사파리 <b>공유 → 홈 화면에 추가</b>를 하면 앱처럼 전체 화면으로 열립니다.
-            </p>
         </div>
-    </section>
-
-    <!-- 선택한 천체 설명 카드: 시트와 분리된 반투명 오버레이 (하늘 조작을 가리지 않음) -->
-    <div id="details"></div>
+    </div>
 
     <div id="toast"></div>
 
@@ -2391,6 +2261,7 @@
             const chip = document.getElementById('chipOrbits');
             if (chip) {
                 chip.classList.toggle('active', orbits.enabled);
+                chip.classList.toggle('on', orbits.enabled);
                 chip.setAttribute('aria-pressed', orbits.enabled ? 'true' : 'false');
             }
         }
@@ -2943,8 +2814,9 @@
             state.ar = true;
             state.arYawOffset = 0;
             camera.position.set(0, 0, 0);
-            document.getElementById('btnAr').classList.add('on');
-            document.getElementById('gAr').classList.add('on');
+            const arBtn = document.getElementById('gAr');
+            arBtn.classList.add('on');
+            arBtn.setAttribute('aria-pressed', 'true');
             document.getElementById('arReadout').classList.add('show');
 
             const hint = document.getElementById('arHint');
@@ -2969,8 +2841,9 @@
             state.ar = false;
             window.removeEventListener('deviceorientation', onDeviceOrientation, true);
             window.removeEventListener('deviceorientationabsolute', onDeviceOrientation, true);
-            document.getElementById('btnAr').classList.remove('on');
-            document.getElementById('gAr').classList.remove('on');
+            const arBtn = document.getElementById('gAr');
+            arBtn.classList.remove('on');
+            arBtn.setAttribute('aria-pressed', 'false');
             document.getElementById('arReadout').classList.remove('show');
             applyCameraOrientation();
         }
@@ -2978,16 +2851,24 @@
         // =========================================================================
         //  10. UI
         // =========================================================================
-        const sheet = document.getElementById('sheet');
         const detailsEl = document.getElementById('details');
+        const bottomHud = document.getElementById('bottomHud');
 
-        function openSheet() { sheet.classList.add('open'); }
-        function closeSheet() { sheet.classList.remove('open'); }
-        function toggleSheet() { sheet.classList.toggle('open'); }
+        // 바텀시트는 없앴습니다. 옛 진단용 API(openSheet/closeSheet)는 no-op 로 남겨 둡니다.
+        function openSheet() { }
+        function closeSheet() { }
+        function toggleSheet() { }
 
-        document.getElementById('handle').addEventListener('click', toggleSheet);
-        document.getElementById('btnMenu').addEventListener('click', () => { openSheet(); });
-        document.getElementById('btnAr').addEventListener('click', enableAr);
+        // 하단 HUD 의 실제 높이를 CSS 변수로 넘겨 #details 가 겹치지 않게 합니다.
+        function syncHudHeight() {
+            if (!bottomHud) return;
+            const h = bottomHud.getBoundingClientRect().height;
+            if (h > 0) document.documentElement.style.setProperty('--hud-h', Math.round(h) + 'px');
+        }
+        if (window.ResizeObserver && bottomHud) new ResizeObserver(syncHudHeight).observe(bottomHud);
+        window.addEventListener('resize', syncHudHeight);
+        window.addEventListener('orientationchange', () => setTimeout(syncHudHeight, 320));
+
         document.getElementById('gAr').addEventListener('click', enableAr);
 
         document.getElementById('gHome').addEventListener('click', () => {
@@ -3012,9 +2893,7 @@
         rotateBtn.addEventListener('click', () => {
             state.autoRotate = !state.autoRotate;
             rotateBtn.classList.toggle('on', state.autoRotate);
-            rotateBtn.innerHTML = state.autoRotate
-                ? '<span class="ic">⏸</span>정지'
-                : '<span class="ic">🔄</span>자전';
+            rotateBtn.setAttribute('aria-pressed', state.autoRotate ? 'true' : 'false');
         });
 
         // 위치 설정
@@ -3077,7 +2956,6 @@
         // 부팅 직후에도 useGps(true) 로 현재 위치를 한 번 조용히 갱신하고(silent),
         // 사용자가 버튼을 누르면 toast 안내와 함께 다시 요청합니다.
         document.getElementById('chipGps').addEventListener('click', () => useGps(false));
-        document.getElementById('gGps').addEventListener('click', () => useGps(false));
 
         // 공전 궤도 표시 토글 (기본값 ON)
         const chipOrbits = document.getElementById('chipOrbits');
@@ -3101,12 +2979,7 @@
 
         // 정보 갱신
         const locLabel = document.getElementById('locLabel');
-        const locText = document.getElementById('locText');
-        const coordText = document.getElementById('coordText');
-        const timeText = document.getElementById('timeText');
-        const dateText = document.getElementById('dateText');
-        const sumTime = document.getElementById('sumTime');
-        const sumPlace = document.getElementById('sumPlace');
+        const nowLabel = document.getElementById('nowLabel');
 
         function fmtCoord() {
             const ns = state.lat >= 0 ? 'N' : 'S';
@@ -3114,19 +2987,23 @@
             return Math.abs(state.lat).toFixed(2) + '°' + ns + ' ' + Math.abs(state.lon).toFixed(2) + '°' + ew;
         }
 
-        function updateInfo() {
-            const now = new Date();
-            const hhmm = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-            locLabel.textContent = state.placeName + ' · ' + fmtCoord();
-            locText.textContent = state.placeName;
-            coordText.textContent = state.lat.toFixed(3) + ', ' + state.lon.toFixed(3);
-            timeText.textContent = now.toLocaleTimeString('ko-KR');
-            dateText.textContent = now.toLocaleDateString('ko-KR', {
-                year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
-            });
-            sumTime.textContent = hhmm;
-            sumPlace.textContent = state.placeName;
+        const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+        // 2026.12.04 금 · 오후 1:17:54
+        function fmtStamp(d) {
+            const p2 = (n) => String(n).padStart(2, '0');
+            const h24 = d.getHours();
+            const ampm = h24 < 12 ? '오전' : '오후';
+            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+            return d.getFullYear() + '.' + p2(d.getMonth() + 1) + '.' + p2(d.getDate()) +
+                ' ' + WEEKDAYS[d.getDay()] + ' · ' + ampm + ' ' + h12 + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
         }
+
+        function updateInfo() {
+            if (locLabel) locLabel.textContent = state.placeName + ' · ' + fmtCoord();
+            if (nowLabel) nowLabel.textContent = fmtStamp(new Date());
+        }
+        updateInfo();
         setInterval(updateInfo, 1000);
 
         // =========================================================================
@@ -3252,10 +3129,9 @@
                 setTimeout(() => { loadingEl.style.display = 'none'; }, 700);
 
                 // 처음 한 번만 조작 안내
+                syncHudHeight();
                 setTimeout(() => {
-                    if (!sheet.classList.contains('open')) {
-                        toast('한 손가락으로 돌리고, 두 손가락으로 확대해 보세요.');
-                    }
+                    toast('한 손가락으로 돌리고, 두 손가락으로 확대해 보세요.');
                 }, 1400);
 
                 // 저장된 마지막 위치(없으면 서울)로 화면을 먼저 띄운 뒤, 현재 위치로 자동 갱신
@@ -3363,7 +3239,21 @@
                 if (az < 0) az += 360;
                 return { az, alt: Math.asin(clamp(d.y, -1, 1)) * R2D };
             },
-            openSheet, closeSheet
+            openSheet, closeSheet,
+            hud: () => ({
+                loc: locLabel.textContent,
+                now: nowLabel ? nowLabel.textContent : null,
+                places: Array.from(document.querySelectorAll('#bottomHud [data-place], #chipGps'))
+                    .map((b) => ({ id: b.id || b.dataset.place, text: b.textContent.trim(), active: b.classList.contains('active') })),
+                buttons: Array.from(document.querySelectorAll('#bottomHud .hbtn'))
+                    .map((b) => ({ id: b.id, text: b.textContent.trim(), on: b.classList.contains('on') || b.classList.contains('active') })),
+                hudHeight: bottomHud ? Math.round(bottomHud.getBoundingClientRect().height) : 0,
+                detailsBottom: getComputedStyle(detailsEl).bottom,
+                fov: state.fov,
+                autoRotate: state.autoRotate,
+                ar: state.ar,
+                placeKey: state.placeKey
+            })
         };
 
         boot();
