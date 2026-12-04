@@ -225,14 +225,17 @@
             margin-bottom: 8px;
         }
 
-        /* ---------- 하단 HUD (반투명 유리 알약) ---------- */
+        /* ---------- 하단 HUD (화면 바닥에 밀착된 반투명 유리 바) ---------- */
         #bottomHud {
             position: absolute;
             left: 0;
             right: 0;
-            bottom: calc(var(--sab) + 8px);
+            bottom: 0;
+            width: 100%;
+            max-width: none;
             z-index: 32;
-            padding: 0 10px;
+            padding: 0;
+            border-radius: 16px 16px 0 0;
             display: flex;
             justify-content: center;
             pointer-events: none;
@@ -240,17 +243,18 @@
 
         #bottomHud .hud {
             width: 100%;
-            max-width: 430px;
+            max-width: none;
             display: flex;
             flex-direction: column;
             gap: 7px;
-            padding: 8px 9px 9px;
-            border-radius: 20px;
+            padding: 8px 12px calc(6px + var(--sab));
+            border-radius: 16px 16px 0 0;
             border: 1px solid rgba(126, 172, 255, 0.20);
-            background: linear-gradient(180deg, rgba(10, 17, 30, 0.55) 0%, rgba(3, 7, 14, 0.72) 100%);
+            border-bottom: none;
+            background: linear-gradient(180deg, rgba(10, 17, 30, 0.72) 0%, rgba(3, 7, 14, 0.88) 100%);
             -webkit-backdrop-filter: blur(15px) saturate(150%);
             backdrop-filter: blur(15px) saturate(150%);
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+            box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.45);
             pointer-events: none;
         }
 
@@ -322,8 +326,8 @@
             position: absolute;
             left: 10px;
             right: 10px;
-            /* 하단 HUD 높이 + (HUD 하단 여백 8px + 10px) 만큼 띄워 겹치지 않게 */
-            bottom: calc(var(--hud-h, 104px) + var(--sab) + 18px);
+            /* 바닥에 붙은 하단 HUD 높이 + 10px 만큼만 띄워 겹치지 않게 */
+            bottom: calc(var(--hud-h, 104px) + 10px);
             z-index: 28;
             display: none;
             pointer-events: none;
@@ -703,13 +707,103 @@
             opacity: 0.9;
         }
 
-        .dir-label {
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.12em;
-            color: rgba(160, 196, 255, 0.62);
-            text-shadow: 0 0 10px rgba(0, 0, 0, 0.9);
+        /* ---------- 화면 가장자리 실시간 동서남북 방위 ---------- */
+        #compassLayer {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
             pointer-events: none;
+            z-index: 26;
+        }
+
+        .cmp {
+            position: absolute;
+            left: 0;
+            top: 0;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.02em;
+            color: rgba(168, 194, 232, 0.52);
+            text-shadow: 0 0 9px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.9);
+            opacity: 0;
+            transform: translate(0, 0) translate(-50%, -50%);
+            transition: opacity 0.22s ease;
+            will-change: transform, opacity;
+            pointer-events: none;
+        }
+
+        .cmp.show {
+            opacity: 1;
+        }
+
+        .cmp .ko {
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+        .cmp .en {
+            font-size: 8px;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            opacity: 0.55;
+        }
+
+        /* 4방위는 또렷하게, 4간방은 작고 은은하게 */
+        .cmp.cardinal {
+            color: rgba(212, 231, 255, 0.92);
+        }
+
+        .cmp.cardinal .ko {
+            font-size: 12.5px;
+            font-weight: 700;
+        }
+
+        .cmp.cardinal .en {
+            font-size: 9px;
+            opacity: 0.7;
+        }
+
+        .cmp.cardinal::before {
+            content: "";
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: currentColor;
+            box-shadow: 0 0 6px currentColor;
+            flex: none;
+        }
+
+        /* 현재 시선 방위 (상단 중앙 작은 표시) */
+        #headingChip {
+            position: absolute;
+            top: calc(var(--sat) + 74px);
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 27;
+            padding: 4px 11px;
+            border-radius: 999px;
+            border: 1px solid rgba(126, 172, 255, 0.18);
+            background: rgba(6, 12, 22, 0.5);
+            color: #cfe1ff;
+            font-size: 10.5px;
+            letter-spacing: 0.02em;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0.9;
+            transition: opacity 0.28s ease;
+        }
+
+        #headingChip .deg {
+            color: rgba(150, 180, 220, 0.78);
+            margin-left: 4px;
+        }
+
+        #headingChip.hide {
+            opacity: 0;
         }
 
         /* ---------- 별자리 이름 (화면 중심 부근 플로팅 라벨) ---------- */
@@ -784,6 +878,7 @@
     <canvas id="c"></canvas>
     <div id="labels"></div>
     <div id="constLabels"></div>
+    <div id="compassLayer"></div>
 
     <header id="topBar">
         <div class="brand">
@@ -797,6 +892,9 @@
     </header>
 
     <div id="arReadout">방위 --° · 고도 --°</div>
+
+    <!-- 현재 시선 방위 (방위 라벨과 함께 움직임) -->
+    <div id="headingChip" aria-hidden="true"><span class="ko">남동</span><span class="deg">135°</span></div>
 
     <div id="arHint">
         <span class="big">📱✨</span>
@@ -877,8 +975,8 @@
             gps: false,
             jd: 0,
             lst: 0,
-            yaw: 168,          // 시선 방위각(°)
-            pitch: 30,         // 시선 고도(°)
+            yaw: 135,          // 시선 방위각(°) · 기본은 남동향(시리우스·오리온 방향)
+            pitch: 25,         // 시선 고도(°)
             fov: 62,
             ar: false,
             arYawOffset: 0,
@@ -2375,24 +2473,8 @@
         // --- 방위 / 지평선 ---
         let gridHelper = null;
         function buildCompass() {
-            const dirs = [
-                { name: 'N', az: 0, color: 0xff7b93 },
-                { name: 'E', az: 90, color: 0xffc07b },
-                { name: 'S', az: 180, color: 0x7bb6ff },
-                { name: 'W', az: 270, color: 0xc08bff }
-            ];
-            dirs.forEach((d) => {
-                const pos = azAltToVector3(d.az, 1.5, STAR_SCALE * 0.82);
-                const div = document.createElement('div');
-                div.className = 'dir-label';
-                div.textContent = d.name;
-                div.style.color = '#' + d.color.toString(16).padStart(6, '0');
-                const obj = new CSS2DObject(div);
-                obj.position.copy(pos);
-                scene.add(obj);
-            });
-
-            // 지평선 링
+            // 방위 글자는 3D 하늘에 띄우지 않고, 화면 가장자리(#compassLayer)에
+            // 매 프레임 투영해 그리는 라벨로 대신합니다. 여기서는 지평선 링과 격자만 만듭니다.
             const pts = [];
             for (let i = 0; i <= 180; i++) {
                 const p = azAltToVector3(i * 2, 0, STAR_SCALE * 0.82);
@@ -2473,16 +2555,161 @@
         // =========================================================================
         const _target = new THREE.Vector3();
 
-        // 처음 시점: 지금 하늘에서 은하수가 가장 잘 보이는 방향으로 맞춘다
-        function initialViewToMilkyWay() {
-            const center = galToEq(0, 0);
-            let p = raDecToAzAlt(center.ra, center.dec, state.lat, state.lst);
-            if (p.altitude < 12) {
-                const anti = galToEq(180, 0);
-                p = raDecToAzAlt(anti.ra, anti.dec, state.lat, state.lst);
+        // 처음(홈) 시점: 계절과 상관없이 늘 남동쪽 하늘을 바라본다.
+        // 겨울 저녁의 시리우스·오리온이 뜨는 방향이라 별 보기에 가장 익숙하다.
+        const HOME_VIEW = { yaw: 135, pitch: 25 };
+
+        function initialViewSouthEast() {
+            state.yaw = HOME_VIEW.yaw;
+            state.pitch = HOME_VIEW.pitch;
+        }
+
+        // -----------------------------------------------------------------
+        //  화면 가장자리 실시간 방위 (북·북동·동·… 8방위)
+        //  각 방위의 지평선(alt 0°) 방향을 카메라에 투영해 화면 안쪽이면 그 자리에,
+        //  화면을 벗어나면 좌·우·아래 가장자리에 붙여 그립니다. (탭은 통과)
+        // -----------------------------------------------------------------
+        const COMPASS_DIRS = [
+            { az: 0, ko: '북', en: 'N', cardinal: true },
+            { az: 45, ko: '북동', en: 'NE' },
+            { az: 90, ko: '동', en: 'E', cardinal: true },
+            { az: 135, ko: '남동', en: 'SE' },
+            { az: 180, ko: '남', en: 'S', cardinal: true },
+            { az: 225, ko: '남서', en: 'SW' },
+            { az: 270, ko: '서', en: 'W', cardinal: true },
+            { az: 315, ko: '북서', en: 'NW' }
+        ];
+        const COMPASS_NAMES = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+
+        const compassLayer = document.getElementById('compassLayer');
+        const headingChip = document.getElementById('headingChip');
+        const headingKo = headingChip ? headingChip.querySelector('.ko') : null;
+        const headingDeg = headingChip ? headingChip.querySelector('.deg') : null;
+
+        const compassItems = COMPASS_DIRS.map((def) => {
+            const el = document.createElement('div');
+            el.className = 'cmp' + (def.cardinal ? ' cardinal' : '');
+            el.setAttribute('aria-hidden', 'true');
+            const ko = document.createElement('span');
+            ko.className = 'ko';
+            ko.textContent = def.ko;
+            const en = document.createElement('span');
+            en.className = 'en';
+            en.textContent = def.en;
+            el.appendChild(ko);
+            el.appendChild(en);
+            compassLayer.appendChild(el);
+            return { def, el, x: 0, y: 0, on: false };
+        });
+
+        // 상단 바 아래쪽 · 하단 HUD 위쪽 경계 (syncHudHeight 에서 갱신)
+        const edgeBounds = { top: 64, bottom: 640 };
+
+        const _cmpFwd = new THREE.Vector3();
+        const _cmpDir = new THREE.Vector3();
+        const _cmpProj = new THREE.Vector3();
+        const _cmpOrder = compassItems.map(() => ({ item: null, delta: 0 }));
+        let lastHeadingKo = '', lastHeadingDeg = '';
+
+        function updateEdgeCompass() {
+            if (!compassItems.length) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const cx = w / 2, cy = h / 2;
+
+            camera.getWorldDirection(_cmpFwd);
+            let camAz = Math.atan2(_cmpFwd.x, -_cmpFwd.z) * R2D;
+            if (camAz < 0) camAz += 360;
+            const camAlt = Math.asin(clamp(_cmpFwd.y, -1, 1)) * R2D;
+
+            const topLimit = Math.max(96, edgeBounds.top);
+            const bottomLimit = Math.max(topLimit + 48, edgeBounds.bottom);
+            const marginX = 36;
+
+            // 현재 시선의 지평선 화면 높이 — 화면 밖 방위를 가장자리에 붙일 때 씁니다.
+            const fy = (h / 2) / Math.tan(camera.fov * D2R / 2);
+            const horizonY = clamp(cy + fy * Math.tan(clamp(camAlt, -84, 84) * D2R), topLimit, bottomLimit);
+
+            // 시선에 가까운 방위부터 배치 (겹치면 가까운 쪽을 남김)
+            for (let i = 0; i < compassItems.length; i++) {
+                _cmpOrder[i].item = compassItems[i];
+                _cmpOrder[i].delta = ((compassItems[i].def.az - camAz + 540) % 360) - 180;
             }
-            state.yaw = p.azimuth;
-            state.pitch = clamp(p.altitude, 10, 55);
+            _cmpOrder.sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta));
+
+            const placed = [];
+            for (let i = 0; i < _cmpOrder.length; i++) {
+                const item = _cmpOrder[i].item;
+                const delta = _cmpOrder[i].delta;
+
+                // 지평선(alt 0°)을 그대로 투영: 시야 안이면 그 자리에, 밖이면 가장자리로.
+                _cmpDir.copy(azAltToVector3(item.def.az, 0, 1));
+                let projX = NaN, projY = NaN;
+                if (_cmpDir.dot(_cmpFwd) > 0.02) {
+                    _cmpProj.copy(_cmpDir).multiplyScalar(STAR_SCALE * 0.82).project(camera);
+                    if (isFinite(_cmpProj.x) && isFinite(_cmpProj.y) && _cmpProj.z <= 1) {
+                        projX = (_cmpProj.x * 0.5 + 0.5) * w;
+                        projY = (-_cmpProj.y * 0.5 + 0.5) * h;
+                    }
+                }
+
+                // 하늘을 높이 올려다보거나 숙여 볼 때는 지평선이 화면 밖으로 멀어지므로,
+                // 그만큼 가장자리를 따라 방위를 시선 좌우에 고르게 펼쳐 보여 줍니다.
+                const rulerX = cx + (delta / 90) * (w / 2 - 34);
+                let sx, sy;
+                if (isFinite(projY)) {
+                    const off = projY > bottomLimit ? (projY - bottomLimit)
+                        : (projY < topLimit ? (topLimit - projY) : 0);
+                    const t = clamp(off / (0.55 * h), 0, 1);
+                    sx = projX * (1 - t) + rulerX * t;
+                    sy = clamp(projY, topLimit, bottomLimit);
+                } else {
+                    // 카메라 뒤쪽 — 시야 좌우 방향에 맞는 가장자리에만 남깁니다.
+                    if (Math.abs(delta) > 95) { item.on = false; continue; }
+                    sx = delta < 0 ? -1e5 : 1e5;
+                    sy = horizonY;
+                }
+
+                sx = clamp(sx, marginX, w - marginX);
+                sy = clamp(sy, topLimit, bottomLimit);
+
+                let overlaps = false;
+                for (let k = 0; k < placed.length; k++) {
+                    if (Math.abs(placed[k].x - sx) < 46 && Math.abs(placed[k].y - sy) < 20) { overlaps = true; break; }
+                }
+                if (overlaps) { item.on = false; continue; }
+
+                placed.push({ x: sx, y: sy });
+                item.x = sx;
+                item.y = sy;
+                item.on = true;
+            }
+
+            for (let i = 0; i < compassItems.length; i++) {
+                const item = compassItems[i];
+                if (!item.on) {
+                    if (item.el.classList.contains('show')) item.el.classList.remove('show');
+                    continue;
+                }
+                item.el.style.transform =
+                    'translate(' + item.x.toFixed(1) + 'px,' + item.y.toFixed(1) + 'px) translate(-50%,-50%)';
+                if (!item.el.classList.contains('show')) item.el.classList.add('show');
+            }
+
+            // 상단 중앙: 현재 시선 방위 (예: 남동 135°)
+            if (headingChip) {
+                const deg = Math.round(camAz) % 360;
+                const name = COMPASS_NAMES[Math.round(deg / 45) % 8];
+                if (name !== lastHeadingKo && headingKo) {
+                    lastHeadingKo = name;
+                    headingKo.textContent = name;
+                }
+                const degText = deg + '°';
+                if (degText !== lastHeadingDeg && headingDeg) {
+                    lastHeadingDeg = degText;
+                    headingDeg.textContent = degText;
+                }
+            }
         }
 
         function applyCameraOrientation() {
@@ -2829,6 +3056,7 @@
             arBtn.classList.add('on');
             arBtn.setAttribute('aria-pressed', 'true');
             document.getElementById('arReadout').classList.add('show');
+            if (headingChip) headingChip.classList.add('hide'); // AR 에서는 방위·고도 읽음표시가 대신함
 
             const hint = document.getElementById('arHint');
             hint.classList.add('show');
@@ -2856,6 +3084,7 @@
             arBtn.classList.remove('on');
             arBtn.setAttribute('aria-pressed', 'false');
             document.getElementById('arReadout').classList.remove('show');
+            if (headingChip) headingChip.classList.remove('hide');
             applyCameraOrientation();
         }
 
@@ -2870,11 +3099,20 @@
         function closeSheet() { }
         function toggleSheet() { }
 
-        // 하단 HUD 의 실제 높이를 CSS 변수로 넘겨 #details 가 겹치지 않게 합니다.
+        // 하단 HUD 의 실제 높이를 CSS 변수로 넘겨 #details 가 겹치지 않게 하고,
+        // 가장자리 방위 라벨이 쓸 상·하 경계도 함께 갱신합니다.
         function syncHudHeight() {
             if (!bottomHud) return;
-            const h = bottomHud.getBoundingClientRect().height;
-            if (h > 0) document.documentElement.style.setProperty('--hud-h', Math.round(h) + 'px');
+            const rect = bottomHud.getBoundingClientRect();
+            if (rect.height > 0) document.documentElement.style.setProperty('--hud-h', Math.round(rect.height) + 'px');
+            edgeBounds.bottom = Math.max(120, Math.round(rect.top) - 12);
+            const topBarEl = document.getElementById('topBar');
+            const topBarRect = topBarEl ? topBarEl.getBoundingClientRect() : null;
+            const chipRect = headingChip ? headingChip.getBoundingClientRect() : null;
+            edgeBounds.top = Math.round(Math.max(
+                topBarRect ? topBarRect.bottom : 56,
+                chipRect ? chipRect.bottom : 0
+            )) + 8;
         }
         if (window.ResizeObserver && bottomHud) new ResizeObserver(syncHudHeight).observe(bottomHud);
         window.addEventListener('resize', syncHudHeight);
@@ -2883,7 +3121,7 @@
         document.getElementById('gAr').addEventListener('click', enableAr);
 
         document.getElementById('gHome').addEventListener('click', () => {
-            initialViewToMilkyWay();
+            initialViewSouthEast();
             state.fov = 62;
             applyFov();
             applyCameraOrientation();
@@ -3065,6 +3303,9 @@
                 updateConstellationLabels();
             }
 
+            // 화면 가장자리 동서남북 방위 (매 프레임 시야에 맞춰 갱신)
+            updateEdgeCompass();
+
             renderer.render(scene, camera);
             labelRenderer.render(scene, camera);
         }
@@ -3116,7 +3357,7 @@
                 buildCompass();
                 progress(45, '하늘을 계산하는 중…');
                 rebuildSky();
-                initialViewToMilkyWay();
+                initialViewSouthEast();
                 applyFov();
                 applyCameraOrientation();
 
@@ -3251,6 +3492,29 @@
                 return { az, alt: Math.asin(clamp(d.y, -1, 1)) * R2D };
             },
             openSheet, closeSheet,
+            compass: () => compassItems.map((it) => ({
+                ko: it.def.ko,
+                en: it.def.en,
+                az: it.def.az,
+                on: it.on,
+                shown: it.el.classList.contains('show'),
+                x: Math.round(it.x),
+                y: Math.round(it.y)
+            })),
+            heading: () => (headingChip ? headingChip.textContent.trim() : null),
+            homeView: () => ({ yaw: HOME_VIEW.yaw, pitch: HOME_VIEW.pitch }),
+            edgeBounds: () => ({ top: edgeBounds.top, bottom: edgeBounds.bottom }),
+            hudBox: () => (bottomHud ? (() => {
+                const r = bottomHud.getBoundingClientRect();
+                const cs = getComputedStyle(bottomHud);
+                return {
+                    top: Math.round(r.top), bottom: Math.round(r.bottom),
+                    height: Math.round(r.height),
+                    cssBottom: cs.bottom, cssLeft: cs.left, cssRight: cs.right,
+                    cssWidth: cs.width, cssMaxWidth: cs.maxWidth,
+                    cssRadius: cs.borderRadius, viewportH: window.innerHeight
+                };
+            })() : null),
             hud: () => ({
                 loc: locLabel.textContent,
                 now: nowLabel ? nowLabel.textContent : null,

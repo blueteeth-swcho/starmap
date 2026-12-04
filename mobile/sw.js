@@ -2,7 +2,7 @@
  * mobile/ 범위 안의 파일만 캐시합니다. (루트의 astro_data.js와 CDN은 네트워크 사용)
  * index.html은 네트워크 우선, 나머지는 캐시 우선으로 두어 업데이트가 막히지 않게 합니다.
  */
-const CACHE = 'starmap-mobile-v6';
+const CACHE = 'starmap-mobile-v7';
 
 const ASSETS = [
     './',
