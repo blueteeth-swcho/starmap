@@ -402,14 +402,24 @@
             border-color: var(--stroke-strong);
         }
 
-        /* ---------- 상세 카드 ---------- */
+        /* ---------- 상세 카드 (하늘 위에 뜨는 반투명 오버레이) ---------- */
         #details {
+            position: absolute;
+            left: 10px;
+            right: 10px;
+            bottom: calc(62px + var(--sab) + 12px);
+            z-index: 26;
             display: none;
+            pointer-events: none;
         }
 
         #details.show {
             display: block;
             animation: fadeUp 0.28s ease;
+        }
+
+        #details .card {
+            pointer-events: auto;
         }
 
         @keyframes fadeUp {
@@ -425,18 +435,103 @@
         }
 
         .card {
-            border: 1px solid rgba(126, 172, 255, 0.22);
-            background: linear-gradient(165deg, rgba(28, 44, 74, 0.55), rgba(10, 16, 28, 0.6));
+            --card-a: 0.48;
+            border: 1px solid rgba(126, 172, 255, 0.26);
+            background: linear-gradient(165deg, rgba(24, 38, 66, var(--card-a)), rgba(8, 13, 24, calc(var(--card-a) + 0.16)));
+            -webkit-backdrop-filter: blur(8px) saturate(135%);
+            backdrop-filter: blur(8px) saturate(135%);
             border-radius: 16px;
-            padding: 13px 14px 14px;
-            margin-bottom: 14px;
+            padding: 10px 12px 12px;
+            margin: 0;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+            max-height: 38vh;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
         }
 
         .card-head {
+            flex: none;
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-bottom: 7px;
+            margin-bottom: 6px;
+        }
+
+        .card-op {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(126, 172, 255, 0.13);
+        }
+
+        .card-op .op-label {
+            flex: none;
+            font-size: 10px;
+            letter-spacing: 0.02em;
+            color: var(--muted);
+        }
+
+        .card-op input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 18px;
+            margin: 0;
+            background: transparent;
+        }
+
+        .card-op input[type="range"]::-webkit-slider-runnable-track {
+            height: 3px;
+            border-radius: 3px;
+            background: linear-gradient(90deg, rgba(143, 192, 255, 0.9) 0%, rgba(143, 192, 255, 0.22) 100%);
+        }
+
+        .card-op input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            margin-top: -5.5px;
+            border-radius: 50%;
+            background: #eaf2ff;
+            border: 1px solid rgba(120, 170, 255, 0.7);
+            box-shadow: 0 0 8px rgba(120, 170, 255, 0.6);
+        }
+
+        .card-op input[type="range"]::-moz-range-track {
+            height: 3px;
+            border-radius: 3px;
+            background: rgba(143, 192, 255, 0.45);
+        }
+
+        .card-op input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #eaf2ff;
+            border: 1px solid rgba(120, 170, 255, 0.7);
+        }
+
+        .card-op .op-val {
+            flex: none;
+            width: 32px;
+            text-align: right;
+            font-size: 10px;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .card-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
         }
 
         .card-head .kind {
@@ -478,6 +573,10 @@
             line-height: 1.65;
             color: #c3d3e8;
             margin: 0 0 10px;
+        }
+
+        .card-scroll .desc:last-child {
+            margin-bottom: 0;
         }
 
         .kv {
@@ -693,6 +792,10 @@
                 max-height: 88vh;
             }
 
+            #details .card {
+                max-height: 50vh;
+            }
+
             .grid {
                 grid-template-columns: repeat(6, 1fr);
             }
@@ -743,8 +846,6 @@
             </div>
         </div>
         <div id="sheetBody">
-            <div id="details"></div>
-
             <div class="section-title">관측 지점</div>
             <div class="rows">
                 <div class="row"><span class="k">위치</span><span class="v" id="locText">서울</span></div>
@@ -774,6 +875,9 @@
             </p>
         </div>
     </section>
+
+    <!-- 선택한 천체 설명 카드: 시트와 분리된 반투명 오버레이 (하늘 조작을 가리지 않음) -->
+    <div id="details"></div>
 
     <div id="toast"></div>
 
@@ -2108,6 +2212,69 @@
 
         let selectedList = [];
 
+        // ---------------------------------------------------------------------
+        //  선택 카드: 하늘 위 반투명 오버레이 + 진하기(불투명도) 슬라이더
+        // ---------------------------------------------------------------------
+        const CARD_OPACITY_KEY = 'starmap.mobile.cardOpacity.v1';
+        const CARD_OPACITY_MIN = 0.15;
+        const CARD_OPACITY_MAX = 0.90;
+        const CARD_OPACITY_DEFAULT = 0.48;
+
+        function cardPct(v) { return Math.round(v * 100); }
+
+        function loadCardOpacity() {
+            try {
+                const raw = localStorage.getItem(CARD_OPACITY_KEY);
+                const v = Number(raw);
+                if (raw !== null && raw !== '' && isFinite(v) && v >= CARD_OPACITY_MIN && v <= CARD_OPACITY_MAX) return v;
+            } catch (e) { /* 사생활 보호 모드 등 저장 불가 환경은 무시 */ }
+            return CARD_OPACITY_DEFAULT;
+        }
+
+        let cardOpacity = loadCardOpacity();
+
+        function applyCardOpacity(v, persist) {
+            cardOpacity = clamp(Number(v), CARD_OPACITY_MIN, CARD_OPACITY_MAX);
+            document.querySelectorAll('#details .card').forEach((el) => {
+                el.style.setProperty('--card-a', cardOpacity.toFixed(2));
+            });
+            document.querySelectorAll('#details .op-range').forEach((el) => {
+                el.value = String(cardPct(cardOpacity));
+            });
+            document.querySelectorAll('#details .op-val').forEach((el) => {
+                el.textContent = cardPct(cardOpacity) + '%';
+            });
+            if (persist) {
+                try { localStorage.setItem(CARD_OPACITY_KEY, cardOpacity.toFixed(2)); } catch (e) { }
+            }
+            return cardOpacity;
+        }
+
+        function bindCardOpacity(root) {
+            applyCardOpacity(cardOpacity, false);
+            const range = root.querySelector('.op-range');
+            if (!range) return;
+            range.addEventListener('input', () => applyCardOpacity(Number(range.value) / 100, false));
+            range.addEventListener('change', () => applyCardOpacity(Number(range.value) / 100, true));
+        }
+
+        function cardShell(kind, name, bodyHtml) {
+            return `
+                    <div class="card">
+                        <div class="card-head">
+                            <span class="kind">${kind}</span>
+                            <span class="name">${name}</span>
+                            <button class="x" data-close aria-label="닫기">✕</button>
+                        </div>
+                        <div class="card-op">
+                            <span class="op-label">진하기</span>
+                            <input class="op-range" type="range" min="${cardPct(CARD_OPACITY_MIN)}" max="${cardPct(CARD_OPACITY_MAX)}" step="1" value="${cardPct(cardOpacity)}" aria-label="카드 진하기 조절">
+                            <span class="op-val">${cardPct(cardOpacity)}%</span>
+                        </div>
+                        <div class="card-scroll">${bodyHtml}</div>
+                    </div>`;
+        }
+
         function selectObject(obj) {
             clearSelection(true);
             state.selected = obj;
@@ -2124,13 +2291,7 @@
                 });
                 labels.forEach(l => { if (l.kind === 'star' && l.ref.userData.data.const === s.const) l.el.classList.add('sel'); });
 
-                html = `
-                    <div class="card">
-                        <div class="card-head">
-                            <span class="kind">별</span>
-                            <span class="name">${s.name}</span>
-                            <button class="x" data-close>✕</button>
-                        </div>
+                html = cardShell('별', s.name, `
                         <p class="desc">${s.desc || ''}</p>
                         <div class="kv">
                             <div><span>별자리</span><b>${s.const}</b></div>
@@ -2141,8 +2302,7 @@
                             <div><span>반지름</span><b>${s.radius} R☉</b></div>
                             <div><span>표면 온도</span><b>${Number(s.temp).toLocaleString()} K</b></div>
                             <div><span>적경/적위</span><b>${s.ra.toFixed(2)}h / ${s.dec.toFixed(1)}°</b></div>
-                        </div>
-                    </div>`;
+                        </div>`);
             } else if (obj.userData.type === 'planet' || obj.userData.type === 'moon') {
                 const name = obj.userData.name;
                 const data = obj.userData.data;
@@ -2160,45 +2320,30 @@
                 obj.scale.setScalar(1.6);
                 selectedList.push(obj);
 
-                html = `
-                    <div class="card">
-                        <div class="card-head">
-                            <span class="kind">${typeName}</span>
-                            <span class="name">${name === 'Sun' ? '태양' : name === 'Moon' ? '달' : name}</span>
-                            <button class="x" data-close>✕</button>
-                        </div>
+                html = cardShell(typeName, name === 'Sun' ? '태양' : name === 'Moon' ? '달' : name, `
                         <p class="desc">${desc}</p>
                         <div class="kv">
                             <div><span>종류</span><b>${typeName}</b></div>
                             <div><span>적경/적위</span><b>${(data?.ra ?? 0).toFixed(2)}h / ${(data?.dec ?? 0).toFixed(1)}°</b></div>
-                        </div>
-                    </div>`;
+                        </div>`);
             } else if (obj.userData.type === 'galaxy') {
                 const g = obj.userData.data;
                 obj.scale.setScalar(1.28);
                 selectedList.push(obj);
-                html = `
-                    <div class="card">
-                        <div class="card-head">
-                            <span class="kind">은하</span>
-                            <span class="name">${g.name}</span>
-                            <button class="x" data-close>✕</button>
-                        </div>
+                html = cardShell('은하', g.name, `
                         <p class="desc">${g.desc || ''}</p>
                         <div class="kv">
                             <div><span>겉보기 등급</span><b>${g.mag}</b></div>
                             <div><span>적경/적위</span><b>${g.ra.toFixed(2)}h / ${g.dec.toFixed(1)}°</b></div>
-                        </div>
-                    </div>`;
+                        </div>`);
             }
 
             details.innerHTML = html;
             details.classList.add('show');
+            bindCardOpacity(details);
             details.querySelectorAll('[data-close]').forEach(btn => {
                 btn.addEventListener('click', () => clearSelection(false));
             });
-            openSheet();
-            details.scrollIntoView({ block: 'nearest' });
         }
 
         // =========================================================================
@@ -2609,6 +2754,11 @@
                 const m = clickable.find(o => (o.userData.data && o.userData.data.name === name) || o.userData.name === name);
                 if (m) selectObject(m);
                 return !!m;
+            },
+            detailsOpen: () => document.getElementById('details').classList.contains('show'),
+            cardOpacity: (v) => {
+                if (v === undefined) return cardOpacity;
+                return applyCardOpacity(v, true);
             },
             cameraDir: () => {
                 const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
